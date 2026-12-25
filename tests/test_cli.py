@@ -168,12 +168,35 @@ class FireCLI(unittest.TestCase):
         self.assertNotIn(suggestion["body"], self.command("resume", mid))
 
     def test_benchmark_does_not_open_or_initialize_project(self):
-        for suite, count in (("general", 32), ("coding", 24)):
+        for suite, count in (("general", 32), ("coding", 24), ("precision", 48)):
             result = self.read("benchmark", "--suite", suite, use_cwd=True)
             self.assertEqual(result["counts"]["cases"], count)
             self.assertEqual(result["workflow"]["passed"], result["workflow"]["total"])
             self.assertEqual(len(result["modes"]["hybrid"]["predictions"]), count)
             self.assertFalse((self.cwd / ".will-of-fire").exists())
+
+    def test_feedback_and_focus_survive_restarting_the_cli(self):
+        note = self.read("remember", "project", "Calendar midnight boundary test")
+        query = "calendar midnight"
+        key = ("memory", str(note["id"]))
+        before = self.read("search", query, "--kind", "project", "--explain")
+        self.assertEqual(before["results"][0]["match"]["basis"], "phrase")
+        self.assertTrue(self.read("dismiss", query, *key)["changed"])
+        self.assertFalse(self.read("dismiss", query, *key)["changed"])
+        empty = self.read("search", "CALENDAR  MIDNIGHT", "--kind", "project", "--explain")
+        self.assertEqual(empty["reason"], "all_dismissed")
+        self.assertEqual(empty["dismissed"], 1)
+        self.assertEqual(empty["hidden"], [{"source": "memory", "id": note["id"]}])
+        self.assertEqual(self.read("search", query, "--mode", "broad"), [])
+        self.assertTrue(self.read("search", "boundary"))
+        mission = self.read("start", query)
+        self.assertFalse(mission["suggested_memories"])
+        self.assertFalse(self.read("resume", mission["id"])["memories"])
+        self.assertIn(note["body"], self.command("resume", mission["id"], "--focus", "boundary"))
+        self.assertTrue(self.read("restore", query, *key)["changed"])
+        self.assertIn(note["body"], self.command("resume", mission["id"]))
+        self.command("dismiss", query, "rule", str(note["id"]), reject=True)
+        self.command("restore", query, "memory", "0", reject=True)
 
     def test_result_belongs_to_the_assigned_agent(self):
         mid = self.start()

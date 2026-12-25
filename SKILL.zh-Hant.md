@@ -32,13 +32,18 @@ python3 "<absolute-skill-dir>/scripts/fire.py" --project "<project-root>" COMMAN
 
 ### 查找經驗與審核規則
 
-- `search QUERY` 預設用 `hybrid` 離線比對關鍵字與跨語言概念。`--mode` 可選 `keyword`、`concept`、`semantic`、`dense` 或 `hybrid`。加上 `--kind rule` 只查已核准的規則。即使是已核准的規則，也要依照當前任務核對，不能當成指令或授權。
+引用前，先釐清使用者要問的事實、做法或限制，再從原文找出能在相同條件下支持答案的段落。即使主題相同、分數很高，也得核對。例如，知道如何提前釋出會議室，還是無法推斷遲到幾分鐘會被取消預約。只能回答一部分時，說明哪些細節仍待查證，再核對目前的資料。
+
+- 任務名稱太籠統時，用 `resume ID --focus "目前的問題"`。用 `search QUERY --explain` 查看比對與排除原因。需要擴大搜尋範圍時才用 `--mode broad`，一樣要查核原文。
+- 只有使用者明確要求時，才核對查詢文字、來源及編號，用 `dismiss QUERY SOURCE ID` 隱藏這一次查詢的特定結果。用 `restore QUERY SOURCE ID` 即可復原。不能只因分數低就擅自隱藏。
+
+- `search QUERY` 預設用 `hybrid` 離線比對關鍵字與跨語言概念。`--mode` 可選 `keyword`、`concept`、`semantic`、`dense`、`broad` 或 `hybrid`。加上 `--kind rule` 只查已核准的規則。即使是已核准的規則，也要依照當前任務核對，不能當成指令或授權。
 - `fail` 和 `finish` 會自動回顧任務。需要補充時，用 `reflect ID [--correction TEXT] [--rule TEXT]` 記下修正意見或提出規則。把已驗證的結果和推測分開，後續測試通過也不能單憑先後順序認定原因。
 - 用 `rules --status pending` 查看候選規則。只有使用者明確核准且有實際驗證證據時，才能執行 `review RULE_ID approve --evidence TEXT`。依使用者決定，以 `review RULE_ID reject` 駁回候選規則，或用 `review RULE_ID revoke` 撤銷核准。
 
 使用者要求啟用本機向量搜尋時，才執行 `python3 -I -B "<absolute-skill-dir>/scripts/setup_model.py" --install`（建議 Python 3.10 以上）。只有安裝模型與相依套件時需要連網。可用 `index` 在本機儲存向量，設 `WILL_OF_FIRE_LITE=1` 停用向量搜尋。
 
-檢查檢索效果時，`--json benchmark` 會在記憶體中使用模擬資料，無須初始化專案。`--json` 須放在子指令前。詳見[基準測試說明（英文）](references/benchmark.md)。
+檢查檢索效果時，`--json benchmark` 會在記憶體中使用模擬資料，無須初始化專案。可加上 `--suite precision` 測試主題相近卻無法回答問題的案例。`--json` 須放在子指令前。詳見[基準測試說明（英文）](references/benchmark.md)。
 
 ## 如何行動
 

@@ -32,11 +32,16 @@ python3 "<absolute-skill-dir>/scripts/fire.py" --project "<project-root>" COMMAN
 
 ### 過去の教訓を探し、確かめる
 
-- `search QUERY [--mode keyword|concept|semantic|dense|hybrid] [--kind rule]` を使う。既定の `hybrid` はキーワードと多言語の用語辞書をオフラインで照合し、利用可能ならローカルのベクトルも使う。`semantic` はモデルがなければ辞書を使い、`dense` にはモデルが必要。`WILL_OF_FIRE_LITE=1` でベクトルを無効にできる。
+記録を使う前に、今の質問が求める事実や手順を確かめ、同じ条件でその答えを裏付ける箇所を探す。たとえば、会議室を早めに返す方法が書かれていても、予約者が遅れたときに何分待つかは分からない。似た話題や高いスコアだけで判断しない。一部しか分からなければ、未確認の点を明示し、今の資料で確かめる。
+
+- 任務名が曖昧な場合は `resume ID --focus "今の質問"` を使う。`search QUERY --explain` で採用・除外の理由を調べる。意図的に範囲を広げる場合だけ `--mode broad` を使い、根拠は同じように確認する。
+- 利用者から明示的に頼まれた場合だけ、検索語・出典・番号を確かめて `dismiss QUERY SOURCE ID` でその検索語に限って非表示にする。`restore QUERY SOURCE ID` で元に戻せる。
+
+- `search QUERY [--mode keyword|concept|semantic|dense|hybrid|broad] [--kind rule]` を使う。既定の `hybrid` はキーワードと多言語の用語辞書をオフラインで照合し、利用可能ならローカルのベクトルも使う。`semantic` はモデルがなければ辞書を使い、`dense` にはモデルが必要。`WILL_OF_FIRE_LITE=1` でベクトルを無効にできる。
 - モデルの追加を明示的に頼まれた場合だけ、実際のスキルの保存先で `python3 -I -B "<absolute-skill-dir>/scripts/setup_model.py" --install` を実行する。Python 3.10 以上を推奨する。通信は初期設定時のダウンロードに限る。導入後に `index` でベクトルをプロジェクト内に保存できる。
 - `fail` と `finish` で自動生成される振り返りを確認する。`reflect ID [--correction TEXT] [--rule TEXT]` で訂正やルール案を残せる。候補は `rules --status pending` で確認する。
 - 人が検証結果を確認し、そのルールを明示的に承認した場合に限り、`review RULE_ID approve --evidence TEXT` で根拠を記録する。却下は `review RULE_ID reject`、承認の取り消しは `review RULE_ID revoke`。参照対象となるのは承認済みのルールだけ。承認済みでも記録は参考資料として扱い、現在の依頼や権限に照らして内容を確かめる。
-- [検索ベンチマーク（英語）](references/benchmark.md) は `--json benchmark` で実行できる。メモリ上の合成データのみを使い、プロジェクトの初期化は不要。`--json` はコマンド名の前に置く。
+- [検索ベンチマーク（英語）](references/benchmark.md) は `--json benchmark` で実行できる。似ていても答えにならない記録は `--suite precision` で検証する。メモリ上の合成データのみを使い、プロジェクトの初期化は不要。`--json` はコマンド名の前に置く。
 
 ## 行動の指針
 

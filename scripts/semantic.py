@@ -15,7 +15,7 @@ if __package__:
 else:
     import setup_model as model
 
-MODES = ("keyword", "concept", "semantic", "hybrid", "dense")
+MODES = ("keyword", "concept", "semantic", "hybrid", "dense", "broad")
 # A similarity is not a probability. Suppress weak nearest neighbours.
 MIN_SIMILARITY = 0.48
 QUESTION_WORDS = frozenset(
@@ -170,41 +170,171 @@ def similarities(con, query, records):
     return result
 
 
-def rank(con, query, records, terms, limit, mode):
+# A reference to a particular error code is stronger than topic similarity.
+# Ordinary numbers in prose (e.g. dates or durations) are deliberately excluded.
+_CODES = re.compile(r"(?<![a-z0-9_])(?:http\s*[-:]?\s*([1-5][0-9]{2})|"
+                    r"sqlstate\s*[:=]?\s*([0-9a-z]{5})|((?:err|e)_[a-z0-9_]+))(?![a-z0-9_])")
+_WORD = re.compile(r"[a-z0-9]+")
+_SEPARATOR = re.compile(r"[，,、。！？!?；;\n]+|\.\s+")
+# Minimum evidence to use a local vector on its own or to inspect a passage.
+STRONG_SIMILARITY = 0.55
+PASSAGE_MIN = 0.45
+PASSAGE_SUPPORT = 0.60
+
+
+# Check for the requested kind of measurement, not just a shared subject.
+# A record may also explicitly state that no limit applies.
+_UNLIMITED = re.compile(r"\b(?:unlimited|indefinitely|no limit|no expiry|never expires)\b|"
+                        r"无限|無限|不限|不設限|無期限|永久|無制限|制限なし")
+_NUMBER = (r"(?:\d{1,12}(?:[.,]\d{1,12})?|[零一二三四五六七八九十百千萬万兩两半]{1,12}|"
+           r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten|twelve|"
+           r"fifteen|twenty|thirty|sixty|ninety|hundred|half|a|an))[-\s]*")
+_DURATION = (r"(?:ms\b|milliseconds?\b|seconds?\b|minutes?\b|hours?\b|days?\b|"
+             r"weeks?\b|months?\b|years?\b|[秒分时時天日周週年月]|小時|小时|個月|个月|か月|ヶ月)")
+_MEASUREMENTS = (
+    (re.compile(r"\bhow (?:long (?:does|do|can|will|should|until|before|after)|much time)\b|\bhow many " + _DURATION +
+                r"|多久|多[长長][时時][间間]|(?:多少|[幾几何])(?:分[鐘钟]?|小[时時]|天|日|年|秒|時間|個月|个月)"
+                r"|どれくらいの時間|どのくらいの期間"),
+     re.compile(_NUMBER + _DURATION + r"|\b(?:daily|weekly|monthly|yearly|hourly)\b|每天|每週|每周|每月|每年|毎日|毎月")),
+    (re.compile(r"\bhow many pixels\b|(?:多少|[幾几何]個?)(?:像素|畫素|ピクセル)"),
+     re.compile(_NUMBER + r"(?:px\b|pixels?\b|像素|畫素|ピクセル)")),
+    (re.compile(r"\bhow (?:much does .{0,100} cost|much is .{0,100} per )|多少钱|多少錢|いくら"),
+     re.compile(r"[$€£¥￥]|\b(?:usd|eur|twd|jpy|dollars?|free)\b|元|円|免费|免費|無料")),
+)
+
+
+def _required_units(needle):
+    return [units for request, units in _MEASUREMENTS if request.search(needle)]
+
+
+def _codes(text):
+    return {value for groups in _CODES.findall(text) for value in groups if value}
+
+
+def _phrase(needle):
+    # Keep CJK substring support but never match "API" inside "capital".
+    prefix = r"(?<![a-z0-9])" if needle and _WORD.match(needle) else ""
+    suffix = r"(?![a-z0-9])" if needle and _WORD.match(needle[-1]) else ""
+    return re.compile(prefix + re.escape(needle) + suffix)
+
+
+@lru_cache(maxsize=256)
+def _alias_query(text):
+    """A direct glossary lookup is different from a question that mentions a topic."""
+    return frozenset(name for name, pattern in _lexicon() if pattern.fullmatch(text.strip(" ?!。！？")))
+
+
+def _passages(query, records, cosines):
+    """Recheck a bounded number of borderline notes against their individual clauses."""
+    best = heapq.nlargest(5, (i for i, c in enumerate(cosines)
+                              if PASSAGE_MIN <= c < STRONG_SIMILARITY), key=cosines.__getitem__)
+    fragments = []
+    for i in best:
+        pieces = [s.strip() for s in _SEPARATOR.split(records[i]["body"]) if len(s.strip()) >= 6]
+        if len(pieces) >= 2:
+            fragments.extend((i, piece) for piece in pieces[:6])
+    scores = {}
+    if fragments:
+        target = _recent(query)
+        for batch in _chunks(fragments):
+            vectors = _batch(tuple(piece for _, piece in batch))
+            for (i, _), vector in zip(batch, vectors):
+                score = float(target @ vector)
+                if math.isfinite(score):
+                    scores[i] = max(scores.get(i, 0.0), min(score, 1.0))
+    return scores
+
+
+def _evidence(literal, codes, query_terms, shared, common, aliases, alias_terms, cosine, passage, lead):
+    """Choose a reason for surfacing this result, or abstain."""
+    if literal:
+        return "phrase"
+    if codes:
+        return "error_code"
+    if common & aliases:
+        return "glossary_lookup"
+    if cosine >= STRONG_SIMILARITY:
+        return "vector"
+    if cosine >= PASSAGE_MIN and passage >= PASSAGE_SUPPORT:
+        return "supporting_passage"
+    if cosine >= 0.50 and lead >= 0.10:
+        return "distinct_vector"
+    if len(common) >= 2:
+        return "multiple_concepts"
+    # Adjacent CJK bigrams often describe a single word. A lone broad alias
+    # such as "containers" should not be enough evidence for a full question.
+    if common and len(query_terms) > 2 and shared <= alias_terms:
+        return None
+    words = {t for t in shared if _WORD.fullmatch(t)}
+    informative = {t for t in words if len(t) >= 4 or any(c.isdigit() for c in t)}
+    coverage = len(shared) / max(1, len(query_terms))
+    if len(informative) >= 2 or (informative and len(shared - words) >= 2):
+        return "multiple_terms"
+    if len(shared) >= 2 and coverage >= 0.30:
+        return "term_coverage"
+    if shared and shared == query_terms:
+        return "all_terms"
+    if common and len(query_terms) <= 2 and len(shared) >= 1:
+        return "short_concept"
+    return None
+
+
+def rank(con, query, records, terms, limit, mode, diagnostics=None):
+    global _model_failed
     if mode not in MODES:
         raise ValueError("Unknown retrieval mode.")
     if mode == "dense" and not enabled():
         raise ValueError("Dense search requires scripts/setup_model.py --install.")
+    needle, query_terms = _normalize(query), terms(query)
+    if not needle:
+        raise ValueError("Provide a nonempty search query.")
     if not records:
         return []
-    needle, query_terms = _normalize(query), terms(query)
-    query_topics = concepts(needle) if mode in ("concept", "hybrid", "semantic") else set()
-    use_model = mode in ("hybrid", "semantic", "dense") and enabled()
-    if mode == "hybrid":
+    query_topics = concepts(needle) if mode in ("concept", "hybrid", "semantic", "broad") else set()
+    use_model = mode in ("hybrid", "semantic", "dense", "broad") and enabled()
+    if mode in ("hybrid", "broad"):
         query_terms -= QUESTION_WORDS
+    phrase, codes = _phrase(needle), _codes(needle)
+    units = _required_units(needle) if mode == "hybrid" else []
+    aliases = _alias_query(needle) if mode == "hybrid" and query_topics else set()
+    alias_terms = set()
+    if query_topics and mode == "hybrid":
+        for name, pattern in _lexicon():
+            if name in query_topics:
+                for hit in pattern.finditer(needle):
+                    alias_terms.update(terms(hit.group()))
+    passages = {}
     if use_model:
         try:
             cosines = similarities(con, query, records)
+            if mode == "hybrid":
+                passages = _passages(query, records, cosines)
         except (ValueError, ImportError, RuntimeError, OSError) as error:
             if mode == "dense":
                 raise ValueError("Could not load local embeddings. Check the model setup.") from error
-            global _model_failed
             _model_failed = True
             print("Local model unavailable. Falling back to offline concepts.", file=sys.stderr)
             use_model = False
     if not use_model:
         cosines = [0.0] * len(records)
+    runner_up = heapq.nlargest(2, cosines)[-1]
     matches = []
-    for row, cosine in zip(records, cosines):
+    rejected = {}
+
+    def reject(reason):
+        rejected[reason] = rejected.get(reason, 0) + 1
+
+    for i, (row, cosine) in enumerate(zip(records, cosines)):
         body = row["body"]
-        literal = needle in _normalize(body)
+        norm = _normalize(body)
+        literal = bool(phrase.search(norm)) if mode == "hybrid" else needle in norm
         shared = query_terms & terms(body)
         topics = concepts(body) if query_topics else set()
         common = query_topics & topics
         sparse = len(common) / math.sqrt(len(query_topics) * len(topics)) if common else 0.0
         dense = cosine if cosine >= MIN_SIMILARITY else 0.0
+        reason = mode
         if mode == "keyword":
-            # The pre-upgrade ranking, including its original tie-breaks.
             score = len(shared) + (len(query_terms) + 1 if literal else 0)
         elif mode == "dense":
             score = dense
@@ -212,18 +342,46 @@ def rank(con, query, records, terms, limit, mode):
             score = sparse
         elif mode == "semantic":
             score = dense if use_model else sparse
-        else:
+        elif mode == "broad":
+            # Keep the original v1 hybrid baseline for explicit wider searches.
             coverage = len(shared) / max(len(query_terms), 1)
-            # A stray word or CJK pair in a long question is weak evidence.
-            # Short lookups and exact substrings should still work for identifiers.
             if not (literal or common or dense) and len(query_terms) > 2:
                 if len(shared) < 2 or coverage < 0.25:
+                    reject("weak_signal")
                     continue
             score = 4.0 if literal else 0.75 * coverage + sparse + 1.5 * dense
-        if score > 0:
-            result = dict(row)
-            result["score"] = round(score, 5)
-            result["match"] = {"literal": literal, "shared_terms": sorted(shared)[:8],
-                               "concepts": sorted(common), "cosine": round(cosine, 4) if use_model else None}
-            matches.append((score, row["created"], row["source"], row["id"], result))
+        else:
+            if codes and not codes.issubset(_codes(norm)):
+                reject("different_code")
+                continue
+            if units and not _UNLIMITED.search(norm) and not all(pattern.search(norm) for pattern in units):
+                reject("missing_measurement")
+                continue
+            reason = _evidence(literal, codes, query_terms, shared, common, aliases, alias_terms,
+                               cosine, passages.get(i, 0), cosine - runner_up)
+            if use_model and reason == "multiple_terms" and cosine < 0.35 and len(shared) * 4 < len(query_terms):
+                reason = None
+            if not reason:
+                reject("topic_only" if common else "weak_signal")
+                continue
+            # Keep secondary signals small. A shared word must not outweigh a
+            # substantially closer semantic result from another language.
+            coverage = len(shared) / max(len(query_terms), 1)
+            if len(shared) == 1 and len(query_terms) > 2:
+                coverage = 0.0
+            score = 4.0 if literal else (cosine + 0.25 * coverage + 0.18 * sparse
+                                         + 0.25 * passages.get(i, 0) + 0.50 * bool(codes))
+        if score <= 0:
+            reject("weak_signal")
+            continue
+        result = dict(row)
+        result["score"] = round(score, 5)
+        result["match"] = {"literal": literal, "shared_terms": sorted(shared)[:8],
+                           "concepts": sorted(common), "cosine": round(cosine, 4) if use_model else None,
+                           "basis": reason}
+        if i in passages:
+            result["match"]["passage_cosine"] = round(passages[i], 4)
+        matches.append((score, row["created"], row["source"], row["id"], result))
+    if diagnostics is not None:
+        diagnostics.update(rejected=rejected, qualifying=len(matches))
     return [r[-1] for r in heapq.nlargest(limit, matches)]

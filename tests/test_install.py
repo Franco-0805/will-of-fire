@@ -74,10 +74,12 @@ class InstallTests(unittest.TestCase):
         self.invoke("--basic")
         self.assertIn("Rescue the archive", self.invoke("list", installed=True))
 
-    def test_installed_skill_can_run_both_benchmarks_and_find_synonyms(self):
+    def test_installed_skill_can_run_benchmarks_and_find_synonyms(self):
         self.invoke("--basic")
         self.assertIn("coding-notes-v1", self.invoke("benchmark", "--suite", "coding", installed=True))
         self.assertIn("mission-notes-v1", self.invoke("benchmark", installed=True))
+        self.assertIn("precision-notes-v1", self.invoke("benchmark", "--suite", "precision",
+                                                      "--review-pack", installed=True))
         self.assertFalse((self.project / ".will-of-fire").exists())
         self.invoke("init", installed=True)
         self.invoke("remember", "lesson", "API timeout", installed=True)

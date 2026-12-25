@@ -140,6 +140,10 @@ $will-of-fire 跟我一起把這個專案做出來的夥伴，今天離開團隊
 
 ## 搜尋與回顧
 
+問「遲到幾分鐘會被取消會議室預約？」時，找到「如何提前釋出會議室」還是無法回答。技能會核對原文，說明哪些資訊有根據、哪些還需要查證。
+
+用 `search QUERY --explain` 查看比對依據和排除原因。任務名稱太籠統時，可用 `resume ID --focus "目前的問題"`。也能[針對特定查詢隱藏一筆結果，之後再復原](references/cli.md#hiding-a-mismatch)。
+
 在已初始化的專案根目錄執行以下指令。若技能裝在別處，請把 `FIRE` 改成實際路徑。
 
 ```sh
@@ -149,7 +153,7 @@ python3 "$FIRE" search "逾時" --kind rule
 python3 "$FIRE" rules --status pending
 ```
 
-`search QUERY` 預設使用 `hybrid`，離線比對關鍵字與跨語言概念。可用 `--mode` 改選 `keyword`（關鍵字）、`concept`（概念）、`semantic`（有模型時用向量，否則用概念）或 `dense`（只用向量，需安裝模型）。
+`search QUERY` 預設使用 `hybrid`，離線比對關鍵字與跨語言概念。可用 `--mode` 改選 `keyword`（關鍵字）、`concept`（概念）、`semantic`（有模型時用向量，否則用概念）、`dense`（只用向量，需安裝模型）或 `broad`（舊版寬鬆比對）。
 
 `fail` 和 `finish` 會自動回顧任務，整理失敗的嘗試、後續證據與待驗證的推測。想補充修正意見或提出規則，可用 `reflect ID [--correction TEXT] [--rule TEXT]`。以下子指令接在 `python3 "$FIRE"` 之後，請用實際編號和驗證結果取代範例中的代號。
 
@@ -173,7 +177,7 @@ python3 "$FIRE" index
 
 若技能位於 `~/.codex/skills`，安裝模型時改用 `python3 -I -B "$HOME/.codex/skills/will-of-fire/scripts/setup_model.py" --install`。
 
-也可以直接執行 `python3 "$FIRE" --json benchmark`。這項[基準測試（英文說明）](references/benchmark.md)只在記憶體中使用模擬資料，不需要專案或向量模型。請把 `--json` 放在子指令前。
+也可以直接執行 `python3 "$FIRE" --json benchmark`。加上 `--suite precision` 可測試主題相似卻沒有答案的問題。這項[基準測試（英文說明）](references/benchmark.md)只在記憶體中使用模擬資料，不需要專案或向量模型。請把 `--json` 放在子指令前。
 
 </details>
 

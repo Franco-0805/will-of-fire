@@ -110,9 +110,13 @@ def _metrics(rows):
     ranks = [r["rank"] for r in rows if r["expected_id"] is not None]
     negatives = [r for r in rows if r["expected_id"] is None]
     n = len(ranks)
+    returned = sum(bool(r["predicted_ids"]) for r in rows)
+    correct = sum(rank == 1 for rank in ranks)
     return {
         "cases": len(rows), "positives": n, "negatives": len(negatives),
-        "top1": sum(rank == 1 for rank in ranks) / n if n else None,
+        "top1": correct / n if n else None,
+        "first_result_precision": correct / returned if returned else None,
+        "unanswered_positives": sum(not r["predicted_ids"] for r in rows if r["expected_id"] is not None),
         "recall_at_3": sum(rank <= 3 for rank in ranks if rank) / n if n else None,
         "mrr": sum(1 / rank for rank in ranks if rank) / n if n else None,
         "false_match_rate": (sum(bool(r["predicted_ids"]) for r in negatives) / len(negatives)
@@ -120,22 +124,33 @@ def _metrics(rows):
     }
 
 
-def run(search, modes=("keyword", "hybrid", "semantic"), suite="general"):
-    """Evaluate a journal.search-compatible callable on the same fresh data per mode."""
+def fixture(suite):
     if suite == "coding":
         if __package__:
             from . import coding_cases
         else:
             import coding_cases
         fixture, notes, cases = "coding-notes-v1", coding_cases.NOTES, coding_cases.CASES
+    elif suite == "precision":
+        if __package__:
+            from . import precision_cases
+        else:
+            import precision_cases
+        fixture, notes, cases = "precision-notes-v1", precision_cases.NOTES, precision_cases.CASES
     elif suite == "general":
         fixture, notes, cases = FIXTURE, NOTES, CASES
     else:
         raise ValueError("Unknown benchmark suite.")
+    return fixture, notes, cases
+
+
+def run(search, modes=("keyword", "hybrid", "semantic"), suite="general"):
+    """Evaluate a journal.search-compatible callable on the same fresh data per mode."""
+    name, notes, cases = fixture(suite)
     categories = list(dict.fromkeys(case[0] for case in cases))
     positives = sum(case[3] is not None for case in cases)
     report = {
-        "fixture": fixture,
+        "fixture": name,
         "limit": LIMIT,
         "counts": {"memories": len(notes), "cases": len(cases), "positives": positives,
                    "negatives": len(cases) - positives},
@@ -143,6 +158,7 @@ def run(search, modes=("keyword", "hybrid", "semantic"), suite="general"):
             "Small, synthetic, manually labeled fixture. Scores do not predict real project accuracy.",
             "Each positive has one target. Top-1, recall@3 and MRR@20 exclude negatives. "
             "A missing target scores zero. Other plausible results receive no credit.",
+            "First-result precision counts correct top results over all queries returning any result.",
             "Any returned note counts as a false match for an unanswerable query. "
             "Rates with no eligible cases are null.",
         ],

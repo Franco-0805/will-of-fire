@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
+import feedback
 import journal
 import reflection
 import semantic
@@ -50,7 +51,8 @@ def options():
     command("fail", "Record a failed approach, evidence and alternative", "id",
             required=("attempt", "reason", "next"))
     command("reopen", "Start a fresh round on a blocked mission", "id", required=("next",))
-    command("resume", "Show a concise report or full JSON history", "id")
+    command("resume", "Show a concise report or full JSON history", "id").add_argument(
+        "--focus", type=text, help="find related notes for this query instead of the mission title")
     command("handoff", "Refresh the Markdown snapshot for another agent", "id")
     command("finish", "Close a mission with verification and a reusable lesson", "id",
             required=("result", "evidence", "lesson"))
@@ -64,6 +66,12 @@ def options():
     c = command("search", "Search notes, evidence and mission history", "query")
     c.add_argument("--kind", choices=journal.KINDS + ("rule",), help="filter notes or approved rules")
     c.add_argument("--mode", choices=semantic.MODES, default="hybrid")
+    c.add_argument("--explain", action="store_true", help="include evidence and filtering counts")
+    for name, description in (("dismiss", "Hide a result for this query only"),
+                              ("restore", "Undo a dismissal for this query")):
+        c = command(name, description, "query")
+        c.add_argument("source", choices=("memory", "event", "rule"))
+        c.add_argument("record_id", type=int)
     command("index", "Cache local embeddings of stored records for faster searches")
     c = command("reflect", "Review recorded evidence and propose checks", "id")
     c.add_argument("--correction", type=text)
@@ -74,8 +82,11 @@ def options():
     c.add_argument("rule_id", type=int)
     c.add_argument("action", choices=("approve", "reject", "revoke"))
     c.add_argument("--evidence", type=text, help="verification required for approval")
-    command("benchmark", "Compare retrieval on synthetic records without opening a project").add_argument(
-        "--suite", choices=("general", "coding"), default="general")
+    c = command("benchmark", "Compare retrieval on synthetic records without opening a project")
+    c.add_argument("--suite", choices=("general", "coding", "precision"), default="general")
+    review = c.add_mutually_exclusive_group()
+    review.add_argument("--review-pack", action="store_true", help="export unlabeled synthetic candidates")
+    review.add_argument("--score-review", action="store_true", help="score a review JSON object from stdin")
     command("stats", "Summarize missions, failures and reusable knowledge")
     return p.parse_args()
 
@@ -92,7 +103,9 @@ def execute(a, root, con):
         return journal.rows(con, "SELECT id,title,grade,status,owner,failures,updated FROM missions "
                             "WHERE (? IS NULL OR status=?) ORDER BY updated DESC", (a.status, a.status))
     if cmd == "search":
-        return journal.search(con, a.query, a.kind, history=True, mode=a.mode)
+        return journal.search(con, a.query, a.kind, history=True, mode=a.mode, explain=a.explain)
+    if cmd in ("dismiss", "restore"):
+        return feedback.set_dismissed(con, a.query, a.source, a.record_id, cmd == "dismiss")
     if cmd == "index":
         return semantic.index(con, journal.records(con, history=True))
     if cmd == "reflect":
@@ -121,7 +134,7 @@ def execute(a, root, con):
         }
     item = journal.mission(con, a.id)
     if cmd in {"resume", "handoff"}:
-        data = journal.context(con, item)
+        data = journal.context(con, item, a.focus if cmd == "resume" else None)
         if cmd == "resume" and a.json:
             return data
         report = render(**data)
@@ -139,7 +152,13 @@ def execute(a, root, con):
 def run(a):
     if a.command == "benchmark":
         import benchmark
-        report = benchmark.run(journal.search, modes=("keyword", "concept", "semantic", "hybrid"), suite=a.suite)
+        if a.review_pack or a.score_review:
+            import review_eval
+            pack, targets = review_eval.build(a.suite)
+            if a.review_pack:
+                return pack
+            return review_eval.score(pack, targets, sys.stdin.read(1_000_000))
+        report = benchmark.run(journal.search, modes=("keyword", "concept", "semantic", "broad", "hybrid"), suite=a.suite)
         report["backend"] = semantic.backend()
         report["workflow"] = benchmark.workflow_checks()
         if not a.json:

@@ -137,6 +137,15 @@ python3 "$FIRE" remember lesson "API timeout after three seconds. Check the retr
 python3 "$FIRE" search "サーバーから応答がない"
 ```
 
+**A related note can still be the wrong answer.** Imagine asking how long a room stays reserved when the organizer is late. The only note explains how to release it early. Will of Fire checks what the note actually supports and leaves the grace period unknown.
+
+```text
+$will-of-fire Find the rule for late arrivals. Show me the passage that
+answers the question. If the notes only cover early departures, say so.
+```
+
+`search QUERY --explain` shows the evidence behind matches and counts of filtered records. Use `resume ID --focus "late arrivals"` when the mission title is too broad. You can [hide one result for one query and undo it](references/cli.md#hiding-a-mismatch).
+
 When you record a failure, the skill suggests a way to check what went wrong. When you finish, it pairs the failure with later evidence. You can review the proposal, correct it or set it aside. Only proposals you explicitly approve with evidence can return as rules in another mission.
 
 ```text
@@ -147,7 +156,7 @@ we still guessing, and what test could settle it? Leave any rule pending.
 <details>
 <summary>Search modes, local vectors and reproducible benchmarks</summary>
 
-`search` defaults to `hybrid`, combining keywords, a multilingual glossary and local vectors when installed. Select `--mode keyword`, `concept`, `semantic` (vectors with a glossary fallback) or `dense` (vectors required) to isolate one method.
+`search` defaults to `hybrid`, combining keywords, a multilingual glossary and local vectors when installed. Select `--mode keyword`, `concept`, `semantic` (vectors with a glossary fallback) or `dense` (vectors required) to isolate one method. Use `--mode broad` for the earlier, more permissive hybrid search.
 
 The optional model setup downloads weights and Python packages once. Use Python 3.10+ with pip and adjust the path if installed under `~/.codex/skills`. Ordinary searches run locally. Set `WILL_OF_FIRE_LITE=1` to disable vectors.
 
@@ -156,11 +165,12 @@ python3 -I -B "$HOME/.agents/skills/will-of-fire/scripts/setup_model.py" --insta
 python3 "$FIRE" index
 ```
 
-Indexing is optional. To try both [benchmarks](references/benchmark.md), run these commands with or without a model. They use synthetic examples in memory and never open your project.
+Indexing is optional. To try all three [benchmarks](references/benchmark.md), run these commands with or without a model. They use synthetic examples in memory and never open your project.
 
 ```sh
 python3 "$FIRE" benchmark
 python3 "$FIRE" --json benchmark --suite coding
+python3 "$FIRE" --json benchmark --suite precision
 ```
 
 See the [CLI guide](references/cli.md) for `reflect`, `rules`, `review` and how to revoke an approval.

@@ -17,8 +17,9 @@ FILES = (
     "install.py", "LICENSE", "SKILL.md", "SKILL.ja.md", "SKILL.zh-Hant.md",
     "README.md", "README.ja.md", "README.zh-Hant.md", "agents/openai.yaml",
     "assets/headband.png", "assets/valley-of-the-end.png", "references/cli.md",
-    "references/benchmark.md", "scripts/semantic.py", "scripts/setup_model.py",
-    "scripts/concepts.json", "scripts/coding_cases.py", "scripts/benchmark.py", "scripts/reflection.py",
+    "references/benchmark.md", "scripts/feedback.py", "scripts/semantic.py", "scripts/setup_model.py",
+    "scripts/concepts.json", "scripts/coding_cases.py", "scripts/precision_cases.py",
+    "scripts/benchmark.py", "scripts/reflection.py", "scripts/review_eval.py",
     "scripts/fire.py", "scripts/journal.py", "scripts/report.py", "scripts/strategy.py",
 )
 OPTIONS = {
@@ -90,7 +91,9 @@ def guidance(features):
     if "auto-start" in features:
         lines.append("On the first project turn of a new chat, without waiting for a skill mention, "
                      "quietly run list, then resume ID for the most relevant active or blocked mission, "
-                     "otherwise the latest completed one. Search related notes as needed. Verify facts "
+                     "otherwise the latest completed one. Search related notes as needed. Use resume ID --focus with "
+                     "the current topic if the title is vague. Only use a note when its text supports the "
+                     "requested fact or action in this situation. Verify facts "
                      "against current files. Do not restart work without a relevant request.")
     if "memory" in features:
         lines.append("During authorized substantive project work, consult references/cli.md in that skill. "

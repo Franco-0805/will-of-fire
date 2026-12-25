@@ -108,13 +108,18 @@ def render(mission: dict, events: list, memories: list, pending=None) -> str:
     item("Reason", plan.get("reason"), 130)
 
     if memories:
-        lines.extend(["", "## Relevant memory", ""])
+        lines.extend(["", "## Relevant memory", "",
+                      "Use a note only if its text supports the requested fact or action in this situation.", ""])
         # Spend unused space on context without losing the latest lesson.
         visible = memories[:3]
         budget = 5999 - sum(len(line) + 1 for line in lines)
         for n, memory in enumerate(visible):
             limit = min(600, budget - 90 - 255 * (len(visible) - n - 1))
-            line = "- " + _record(memory, "body", max(40, limit))
+            display = dict(memory)
+            if memory.get("id") is not None:
+                source = memory.get("source", "memory")
+                display["kind"] = f"{source} {memory['id']} · {memory.get('kind', '')}"
+            line = "- " + _record(display, "body", max(40, limit))
             lines.append(line)
             budget -= len(line) + 1
     return "\n".join(lines) + "\n"

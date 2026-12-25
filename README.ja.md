@@ -139,6 +139,10 @@ $will-of-fire 一緒にこれを作ってきた仲間が、今日チームを離
 $will-of-fire 日付がずれる問題で、前に試して失敗した方法と、その後に確かめたことを探して。
 ```
 
+会議室を早めに返す方法が分かっても、予約者が遅れたときに何分待つかは分からない。似た記録が見つかったら、質問に答えられる箇所を確かめる。根拠のない数字は補わない。
+
+`search QUERY --explain` で一致した根拠や除外理由を確認できる。任務名が曖昧なら `resume ID --focus "調べたいこと"` を使う。[検索語ごとに特定の記録を非表示にし、後から元に戻す](references/cli.md#hiding-a-mismatch)こともできる。
+
 失敗や完了を記録すると、自動で振り返りが作られる。そこから得た教訓をルールにするかは人が決める。検証を経て明示的に承認されたルールだけが、次の任務で参考資料として提示される。
 
 <details>
@@ -153,7 +157,7 @@ python3 "$fire" search "タイムゾーン" --kind rule
 python3 "$fire" rules --status pending
 ```
 
-`search` の `--mode` には `keyword`（キーワード）、`concept`（用語辞書）、`semantic`（モデルがあればベクトル、なければ辞書）、`dense`（ベクトルのみ）、`hybrid`（既定の組み合わせ）を指定できる。
+`search` の `--mode` には `keyword`（キーワード）、`concept`（用語辞書）、`semantic`（モデルがあればベクトル、なければ辞書）、`dense`（ベクトルのみ）、`broad`（従来の広い検索）、`hybrid`（既定の組み合わせ）を指定できる。
 
 `fail` と `finish` の振り返りは `reflect ID` で確認できる。`--correction TEXT` で訂正を、`--rule TEXT` でルール案を残す。`ID` は任務 ID、`RULE_ID` はルール ID、`TEXT` は実際の内容に置き換える。
 
@@ -172,7 +176,7 @@ python3 -I -B "$HOME/.codex/skills/will-of-fire/scripts/setup_model.py" --instal
 
 導入後、必要に応じてプロジェクトのルートで `python3 "$fire" index` を実行すると、ベクトルを手元に保存できる。`fire` は上の検索例で指定したパスを使う。`WILL_OF_FIRE_LITE=1` を設定するとベクトル検索を無効にできる。
 
-`python3 "$fire" --json benchmark` はメモリ上の架空データで検索を試す。プロジェクトの初期化は不要。詳しくは[ベンチマークの説明（英語）](references/benchmark.md)を参照。
+`python3 "$fire" --json benchmark` はメモリ上の架空データで検索を試す。`--suite precision` を付けると、話題が似ていても答えのない質問を含むテストになる。プロジェクトの初期化は不要。詳しくは[ベンチマークの説明（英語）](references/benchmark.md)を参照。
 
 </details>
 

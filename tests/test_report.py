@@ -38,6 +38,13 @@ class ReportTests(unittest.TestCase):
             self.assertIn(fact, report)
         self.assertNotIn("obsolete", report)
 
+    def test_memory_locators_can_distinguish_a_rule_from_a_note(self):
+        memories = [dict(kind="lesson", body="Check timezone", id=7),
+                    dict(kind="rule", body="Verify DST", id=7, source="rule")]
+        report = render(mission(), [], memories)
+        for snippet in ("memory 7", "rule 7", "supports the requested fact"):
+            self.assertIn(snippet, report)
+
     def test_evidence_is_separate_from_planned_checks(self):
         report = render(mission(), [], [])
         self.assertIn("Run integration tests", report)

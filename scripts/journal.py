@@ -11,8 +11,9 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 if __package__:
-    from . import semantic
+    from . import feedback, semantic
 else:
+    import feedback
     import semantic
 
 VERSION = 1
@@ -160,22 +161,44 @@ def records(con, kind=None, history=False):
     return list(con.execute(sql, (kind, kind)))
 
 
-def search(con, query, kind=None, limit=20, history=False, mode="hybrid"):
-    return semantic.rank(con, query, records(con, kind, history), terms, limit, mode)
+def search(con, query, kind=None, limit=20, history=False, mode="hybrid", *, explain=False):
+    candidates = records(con, kind, history)
+    excluded = feedback.excluded(con, query)
+    visible = [r for r in candidates if (r["source"], r["id"]) not in excluded]
+    details = {"qualifying": 0, "rejected": {}} if explain else None
+    hits = semantic.rank(con, query, visible, terms, limit, mode, details)
+    if not explain:
+        return hits
+    details["hidden"] = [{"source": r["source"], "id": r["id"]} for r in candidates
+                         if (r["source"], r["id"]) in excluded]
+    details.update(mode=mode, backend=semantic.backend(), considered=len(candidates),
+                   dismissed=len(candidates) - len(visible), results=hits)
+    if not hits:
+        details["reason"] = ("empty_scope" if not candidates else
+                             "all_dismissed" if not visible else "insufficient_evidence")
+    return details
 
 
-def context(con, item):
+def context(con, item, focus=None):
     ident = item["id"]
     history = rows(con, "SELECT * FROM events WHERE mission=? ORDER BY id", (ident,))
     own = rows(con, "SELECT * FROM memories WHERE mission=? ORDER BY id DESC LIMIT 12", (ident,))
-    shared = rows(con, "SELECT * FROM memories WHERE mission IS NULL AND kind IN ('project','user') "
-                       "ORDER BY id DESC LIMIT 5")
-    related = search(con, item["title"], limit=10)
     approved = rows(con, "SELECT id,mission,'rule' AS kind,body,created,'rule' AS source "
                          "FROM reflection_rules WHERE mission=? AND status='approved' "
                          "ORDER BY id DESC LIMIT 3", (ident,)) if has_rules(con) else []
-    # Rules and ordinary memories use independent integer sequences.
-    notes = {(m.get("source", "memory"), m["id"]): m for m in approved + own + related + shared}
+    query = focus or item["title"]
+    related = search(con, query, limit=10)
+    # Project notes must match the task. Retain explicit user preferences, but
+    # do not let the fallback bypass a dismissal for this task.
+    shared = rows(con, "SELECT * FROM memories WHERE mission IS NULL AND kind='user' "
+                       "ORDER BY id DESC LIMIT 5")
+    excluded = feedback.excluded(con, query)
+    notes = {}
+    ordered = related + approved + own if focus else approved + own + related
+    for m in ordered + shared:
+        key = (m.get("source", "memory"), m["id"])
+        if key not in excluded:
+            notes.setdefault(key, m)
     pending = rows(con, "SELECT role,actor,task FROM assignments WHERE mission=? ORDER BY role", (ident,))
     return {"mission": item, "events": history, "memories": list(notes.values()), "pending": pending}
 

@@ -84,7 +84,7 @@ python3 "$FIRE" stats
 
 Finishing requires no open assignments, a result, evidence and a lesson. It saves the lesson and closes the mission. The CLI records what you provide and cannot verify claims itself. Stats report recorded activity including completions after failure, not a model quality score.
 
-Use `remember KIND "NOTE" [--mission ID]` to store a short, approved note. Choose `project` for constraints, `decision` for rationale, `lesson` for pitfalls, `scroll` for a reusable procedure or `user` for an explicitly requested non-sensitive preference. A mission link is for provenance, not isolation within a project. Use `search "keywords" [--kind KIND]` for up to 20 ranked matches. An unfiltered search includes mission history, verification evidence and next steps. Each result has a source and a mission ID when available. Supplying a kind narrows results to saved notes of that kind. Start suggests up to three matches. Resume combines recent mission notes with related memories and recent project preferences. The compact Markdown view truncates long fields. Full JSON includes every mission event, pending roles and selected notes.
+Use `remember KIND "NOTE" [--mission ID]` to store a short, approved note. Choose `project` for constraints, `decision` for rationale, `lesson` for pitfalls, `scroll` for a reusable procedure or `user` for an explicitly requested non-sensitive preference. A mission link is for provenance, not isolation within a project. Use `search "keywords" [--kind KIND]` for up to 20 ranked matches. An unfiltered search includes mission history, verification evidence and next steps. Each result has a source and a mission ID when available. Supplying a kind narrows results to saved notes of that kind. Start suggests up to three matches. Resume combines notes for the selected mission with related memories and recent explicit user preferences. Unattached project notes must match the current topic. The compact Markdown view truncates long fields. Full JSON includes every mission event, pending roles and selected notes.
 
 ## Finding a note
 
@@ -94,15 +94,49 @@ python3 "$FIRE" search "timeout" --mode keyword
 python3 "$FIRE" search "timezone" --kind rule
 ```
 
-Each match includes its source, score, shared terms, matched concepts and vector cosine when available. Scores rank results within one search. They are not probabilities. Treat a result as a lead and check the source before reusing it.
+Every match includes a source, numeric ID, score, match basis, shared terms, concepts and vector cosine when available. Scores rank results within one search. They are not probabilities. Treat a result as a lead and check the source before reusing it.
 
 | `--mode` | How it finds a match |
 | --- | --- |
-| `hybrid` (default) | Exact phrases first, then shared terms, concept overlap and optional vectors. Filters weak word matches for longer queries. |
+| `hybrid` (default) | Checks phrase boundaries, error codes, explicit units, term coverage, concepts and optional local vectors. Can return an empty list. |
+| `broad` | Earlier hybrid ranking. Useful for exploring more candidates when the default misses a note. |
 | `keyword` | Original substring, word and overlapping CJK pair search. |
 | `concept` | Matches aliases in a [multilingual glossary](../scripts/concepts.json) of engineering terms. Coverage is limited. |
 | `semantic` | Local sentence vectors when available, otherwise glossary matches. |
 | `dense` | Vectors only. Fails if the optional model is unavailable. |
+
+### Understanding a result
+
+```sh
+python3 "$FIRE" resume "$ID" --focus "calendar rollover"
+python3 "$FIRE" search "How many minutes is the room held?" --explain
+python3 "$FIRE" search "HTTP 413" --mode broad
+```
+
+`--focus` replaces the mission title for the related-note lookup and brings those results to the front. It leaves checkpoints, assignments and the saved title intact. The default search returns a list. `--explain` wraps it in an object containing `results`, counts, the selected mode, the available backend and hidden source IDs. With no results, `reason` distinguishes an empty scope, dismissed records and insufficient evidence.
+
+| Filter reason | Meaning |
+| --- | --- |
+| `different_code` | The query specified a recognized error identifier such as HTTP 413, SQLSTATE 23503 or ERR_REQUIRE_ESM. The note lacked that code. |
+| `missing_measurement` | An explicit question about duration, price or image dimensions lacked a matching kind of measurement in the note. |
+| `topic_only` | A shared glossary topic lacked sufficient supporting evidence. |
+| `weak_signal` | The remaining textual or semantic evidence fell below the retrieval criteria. |
+
+These checks cover common expressions in English, Japanese and Chinese. They can miss unusual wording and cannot distinguish every near miss. A number with the right unit might still describe the wrong event. With vectors, up to five borderline records get a second comparison against individual passages. The score is a retrieval signal. Before relying on a result, identify the sentence that supports the requested fact and check its conditions.
+
+### Hiding a mismatch
+
+A reviewer can hide one result for one normalized query within this project. Confirm both `source` and `id` in a search result. The ID below is an example. Only take the action the user requests.
+
+```sh
+python3 "$FIRE" dismiss "calendar rollover" memory 7
+python3 "$FIRE" search "calendar rollover" --explain
+python3 "$FIRE" restore "calendar rollover" memory 7
+```
+
+The source is `memory`, `event` or `rule`. An event and a note with the same number are independent. All search modes respect a dismissal, as do suggestions and related notes for a matching title or focus. Full mission history, audit evidence, the original note and already generated snapshots remain intact. The `hidden` field lists source IDs for undo without revealing hidden text.
+
+The lookup normalizes case, Unicode width and whitespace. A different wording or punctuation gives a different key. Edited or replaced records can surface again. The feedback table stores a query digest and a fingerprint of the record. A digest can be guessed for common queries, and shell commands can appear in local history. Keep private information out of command arguments.
 
 ### Optional local model
 
@@ -144,7 +178,7 @@ Approve or reject a pending rule. Revoke an approved rule to stop future recall 
 
 ## Measuring results
 
-Run `python3 "$FIRE" benchmark` or `python3 "$FIRE" --json benchmark --suite coding` anywhere. Both [benchmarks](benchmark.md) use only synthetic examples in memory. See the report for first-result accuracy, recall, false matches and the seven workflow checks.
+Run `python3 "$FIRE" benchmark` anywhere, optionally selecting `--suite coding` or `--suite precision`. The [benchmarks and blind review exercise](benchmark.md) use only synthetic examples in memory. See the report for first-result accuracy, recall, false matches and the seven workflow checks.
 
 ## Local storage and privacy
 
