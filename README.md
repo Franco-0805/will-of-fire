@@ -1,49 +1,84 @@
-# 火之意志 · Will of Fire
+<p align="center">
+  <strong>English</strong>　·　<a href="README.ja.md" lang="ja">日本語</a>　·　<a href="README.zh-Hant.md" lang="zh-Hant">繁體中文</a>
+</p>
 
-> 等我离开以后，谁会因为今天做的这件事，走得更稳一点？
+![Naruto offers Sasuke his scratched Leaf headband at sunset in the Valley of the End.](assets/valley-of-the-end.png)
 
-这是一个受《火影忍者》启发的中文 Codex 技能。它把守护、担当、传承和希望用在日常协作里。你可以请它陪你理清一次艰难的选择，也可以让它接手一个卡住的任务，给下一个人留下能复现的步骤。
+# Will of Fire
 
-## 试试看
+**A Codex skill for the teammate who comes back tomorrow. Sometimes that’s you.**
 
-在 Codex 里输入 `$will-of-fire`，接着说你想做的事。
+[Install](#install) · [Try it](#try-it) · [Read the skill](SKILL.md)
 
-**项目交接**
+## The headband Naruto kept
 
-> $will-of-fire 明天新同事接手这个项目。请从第一次运行的角度检查 README，实际跑一遍，补上缺失的步骤。把还没验证的地方标出来。
+The first time Sasuke walked away from the Valley of the End, he left his Leaf headband behind. Naruto had put a scratch across the metal.
 
-**面对取舍**
+Years later, the two of them were back in the same valley. Neither could get up. Sasuke still had one question.
 
-> $will-of-fire 我答应周五交付，但现在还有两个功能没测完。帮我看看哪些承诺可以守住，哪些需要重新商量。
+> **Sasuke**　“You’ve never attempted to cut me off... No matter what.<br>
+> Why do you keep involving yourself with me?!”
+>
+> **Naruto**　“When I see you take on stuff and get all messed up...<br>
+> ...it kinda...hurts.”
 
-**只想聊聊**
+*Masashi Kishimoto, NARUTO, vol. 72, ch. 698 · [Sasuke’s question](https://naruto-official.com/en/news/01_1858) · [Naruto’s answer](https://naruto-official.com/en/news/01_1611)*
 
-> $will-of-fire 我带的新人已经能独当一面了。我很替他高兴，心里却有点空。先听我说说，不用给建议。
+In [chapter 699](https://narutowiki.org/chapters/naruto-699), Sasuke leaves the village again. Naruto is waiting for him on the way out.
 
-## 安装
+This time, he lets him go. **He hands back the headband.**
 
-在 macOS 或 Linux 终端运行以下命令，将技能安装到个人技能目录。
+All those years, Naruto had kept something he could only give back if they met again.
+
+## Try it
+
+It’s 2 a.m. You’ve spent three hours chasing a bug. You want to close the laptop, but you know how much of tonight you’ll have to repeat in the morning.
+
+Give Codex this prompt in the project you’re working on.
+
+```text
+$will-of-fire I need to stop for tonight. Check the failing test and leave
+me a note in HANDOFF.md so I can pick this up tomorrow. Don't change the code.
+```
+
+Here’s what that note might look like in a fictional Team Seven mission log app.
+
+> **HANDOFF.md · Mission reports dated one day early**
+>
+> **Reproduce** — Run `TZ=Asia/Tokyo node --test test/mission-date.test.js`. A report filed at 00:05 on October 10 shows up under October 9.
+>
+> **Already checked** — The saved timestamp is correct. I reproduced the bug by calling `missionDate()` directly, without the database.
+>
+> **Start here tomorrow** — In `src/mission-date.js`, check the call to `toISOString()`. It converts the time to UTC before we take the date. Confirm whether reports should use the village’s time zone or the reader’s before changing it.
+
+The next morning, you can start with a decision. You already know how to reproduce the bug.
+
+Sometimes you just want someone to hear you. That counts too.
+
+```text
+$will-of-fire My teammate left today. We built this together. No advice yet, please.
+```
+
+## Install
+
+With Git on macOS or Linux, run this once.
 
 ```sh
 mkdir -p "$HOME/.agents/skills"
 git clone https://github.com/Franco-0805/will-of-fire.git "$HOME/.agents/skills/will-of-fire"
 ```
 
-如果已经在其他技能目录安装过同名技能，保留一份即可。安装后在 Codex 新对话中输入 `$will-of-fire`。若列表中暂时没有出现，请重启 Codex。
+Open a new Codex chat and type `$will-of-fire`. If it doesn’t appear, restart Codex. The [instructions](SKILL.md) are written in Chinese and ask Codex to reply in your language. No scripts or dependencies come with the skill.
 
-使用上述命令安装后，可以这样更新：
+<details>
+<summary>Update the skill with Git</summary>
 
 ```sh
 git -C "$HOME/.agents/skills/will-of-fire" pull --ff-only
 ```
 
-## 工作方式
+</details>
 
-技能的完整指令写在 [SKILL.md](SKILL.md) 中，[界面配置](agents/openai.yaml) 提供中文名称和默认提示。仓库不包含可执行脚本。
+---
 
-- **守护**。先弄清最值得保护的成果、关系或承诺，也把自己的精力算进去。
-- **担当**。在已有权限内完成工作，用实际验证说明进展。
-- **传承**。记录下一位接手者最可能卡住的地方，以及判断问题是否解决的方法。
-- **希望**。从现有条件中找到可行的下一步。必要时，交棒或休息也是选择。
-
-这是一个独立的非官方项目，采用 [MIT 许可证](LICENSE)。
+Independent fan project · [MIT License](LICENSE) for the skill and original documentation. NARUTO and its characters belong to their respective rights holders. The banner is AI-generated fan art.
