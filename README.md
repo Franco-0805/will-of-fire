@@ -68,7 +68,7 @@ mkdir -p "$HOME/.agents/skills"
 git clone https://github.com/Franco-0805/will-of-fire.git "$HOME/.agents/skills/will-of-fire"
 ```
 
-Open a new Codex chat and type `$will-of-fire`. If it doesn’t appear, restart Codex. The [instructions](SKILL.md) are written in Chinese and ask Codex to reply in your language. No scripts or dependencies come with the skill.
+Open a new Codex chat and type `$will-of-fire`. If it doesn’t appear, restart Codex. The [skill](SKILL.md) follows your language. One installation covers English, Japanese, and Traditional Chinese. No scripts or dependencies come with the skill.
 
 <details>
 <summary>Update the skill with Git</summary>
@@ -81,4 +81,4 @@ git -C "$HOME/.agents/skills/will-of-fire" pull --ff-only
 
 ---
 
-Independent fan project · [MIT License](LICENSE) for the skill and original documentation. NARUTO and its characters belong to their respective rights holders. The banner is AI-generated fan art.
+Independent fan project · [MIT License](LICENSE) for the skill and original documentation. NARUTO and its characters belong to their respective rights holders. The banner and icon are AI-generated fan art.

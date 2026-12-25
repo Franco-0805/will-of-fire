@@ -1,4 +1,6 @@
 interface:
-  display_name: "火之意志"
-  short_description: "用守护、担当与传承面对困境，把信念变成今天能做的一件事"
-  default_prompt: "请用 $will-of-fire 帮我理清想守护的东西，找到下一步。"
+  display_name: "Will of Fire · 火の意志 · 火之意志"
+  short_description: "Help the next person carry on · 次の人に託す · 讓下一個人接得住"
+  icon_small: "./assets/headband.png"
+  icon_large: "./assets/headband.png"
+  default_prompt: "$will-of-fire Help me find my next step. / 次の一歩を一緒に考えてください。 / 陪我想想下一步。"

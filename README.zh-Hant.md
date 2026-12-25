@@ -8,7 +8,7 @@
 
 **這個 Codex 技能，寫給明天會回來接手的夥伴。有時候，那個人就是明天的你。**
 
-[安裝方式](#安裝方式) · [試試看](#試試看) · [閱讀技能指令](SKILL.md)
+[安裝方式](#安裝方式) · [試試看](#試試看) · [閱讀技能指令](SKILL.zh-Hant.md)
 
 ## 鳴人一直留著的那塊護額
 
@@ -67,7 +67,7 @@ mkdir -p "$HOME/.agents/skills"
 git clone https://github.com/Franco-0805/will-of-fire.git "$HOME/.agents/skills/will-of-fire"
 ```
 
-在 Codex 開啟新對話，輸入 `$will-of-fire`。若沒有出現在清單中，請重新啟動 Codex。[技能指令](SKILL.md)以簡體中文撰寫，會要求 Codex 使用你交談時的語言回覆。無須執行安裝腳本或加裝其他套件。
+在 Codex 開啟新對話，輸入 `$will-of-fire`。若沒有出現在清單中，請重新啟動 Codex。[這個技能](SKILL.zh-Hant.md)只需安裝一次，就能使用英文、日文和繁體中文，並依照你交談的語言回覆。無須執行安裝腳本或加裝其他套件。
 
 <details>
 <summary>更新透過 Git 安裝的技能</summary>
@@ -80,4 +80,4 @@ git -C "$HOME/.agents/skills/will-of-fire" pull --ff-only
 
 ---
 
-本專案由粉絲獨立製作。技能與原創說明文字採用 [MIT 授權條款](LICENSE)。《火影忍者》及角色的相關權利歸原權利人所有。橫幅為 AI 生成的同人插畫。
+本專案由粉絲獨立製作。技能與原創說明文字採用 [MIT 授權條款](LICENSE)。《火影忍者》及角色的相關權利歸原權利人所有。橫幅與圖示為 AI 生成的同人插畫。
