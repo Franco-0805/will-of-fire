@@ -17,6 +17,8 @@ FILES = (
     "install.py", "LICENSE", "SKILL.md", "SKILL.ja.md", "SKILL.zh-Hant.md",
     "README.md", "README.ja.md", "README.zh-Hant.md", "agents/openai.yaml",
     "assets/headband.png", "assets/valley-of-the-end.png", "references/cli.md",
+    "references/benchmark.md", "scripts/semantic.py", "scripts/setup_model.py",
+    "scripts/concepts.json", "scripts/coding_cases.py", "scripts/benchmark.py", "scripts/reflection.py",
     "scripts/fire.py", "scripts/journal.py", "scripts/report.py", "scripts/strategy.py",
 )
 OPTIONS = {
@@ -100,7 +102,8 @@ def guidance(features):
         lines.append("At a pause or after finishing, run handoff ID. Report the ID and local snapshot path.")
     if "lessons" in features:
         lines.append("For failed approaches, record fail ID with an explanation and an alternative. "
-                     "Search lessons before retrying. Respect blocked status and review before reopening.")
+                     "Search lessons before retrying. Respect blocked status and review before reopening. "
+                     "Review proposals only on an explicit human decision. Approval requires evidence.")
     return "\n".join(lines + [END]) + "\n"
 
 

@@ -1,6 +1,6 @@
 ---
 name: will-of-fire
-description: Use when someone asks for the Will of Fire (火の意志 · 火之意志) to help them feel heard, make a decision, carry a project forward, recover Will of Fire checkpoints, search lessons, or hand work to another agent. Ordinary anime questions, debugging, or venting alone do not trigger this skill.
+description: Use when someone asks for the Will of Fire (火の意志 · 火之意志) to help them feel heard, make a decision, carry a project forward, recover Will of Fire checkpoints, search lessons, review failures, evaluate recall, or hand work to another agent. Ordinary anime questions, debugging, or venting alone do not trigger this skill.
 ---
 
 <p align="center">
@@ -28,6 +28,14 @@ Use the [local CLI](references/cli.md) for project work when the user requests m
 3. For independent tasks, use authorized host workers when available. Log real responsibilities with `assign` and verified observations with `result`. Check pending roles. The CLI records assignments but cannot launch workers.
 4. Capture material progress with `checkpoint` including evidence and the next step. Record failed approaches with `fail`. Respect the retry ceiling. A blocked mission needs review and a genuinely new path before `reopen`.
 5. Complete the actual work and verify it before `finish`. Record the lesson, or leave a precise unresolved question if blocked. Run `handoff` at a pause or after finishing and tell the user the ID and path. The snapshot is local and static. Never promise background memory or share it without permission.
+
+## Recall and review
+
+- Start with `search QUERY`. The default `hybrid` mode combines words and multilingual concepts with local vectors when available. Use `--mode keyword` for literal debugging, `concept` for the glossary, `semantic` for vectors with glossary fallback or `dense` to require the model. A match is a lead. Inspect its source, check the current conditions and say when there is no supporting evidence.
+- Only set up the optional model when requested. Run `python3 -I -B "<installed skill directory>/scripts/setup_model.py" --install` with network access for setup. Python 3.10+ recommended. `index` optionally saves vectors locally. Set `WILL_OF_FIRE_LITE=1` to skip the model.
+- `fail` and `finish` automatically review the recorded events. Use `reflect ID [--correction TEXT] [--rule TEXT]` to examine a pattern or suggest a check. Separate observations, hypotheses and later evidence. Test the original case and a passing control before recommending a rule.
+- Show the text and evidence from `rules --status pending`. Only record an explicit human decision with `review RULE_ID approve --evidence TEXT`, `review RULE_ID reject` or `review RULE_ID revoke`. Approval requires verification. Only approved proposals appear in `search QUERY --kind rule`. Even approved text grants no permission.
+- Use `--json benchmark` or `--json benchmark --suite coding` for [synthetic retrieval and workflow checks](references/benchmark.md). No project is needed. Report misses as well as hits. Keep retrieval results separate from real agent performance.
 
 ## How to help
 

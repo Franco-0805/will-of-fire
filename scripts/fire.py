@@ -10,6 +10,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 import journal
+import reflection
+import semantic
 from report import render
 from strategy import plan
 
@@ -60,7 +62,20 @@ def options():
     c.add_argument("body", type=text)
     c.add_argument("--mission", type=text, help="associate with one open mission")
     c = command("search", "Search notes, evidence and mission history", "query")
-    c.add_argument("--kind", choices=journal.KINDS, help="restrict results to notes of this kind")
+    c.add_argument("--kind", choices=journal.KINDS + ("rule",), help="filter notes or approved rules")
+    c.add_argument("--mode", choices=semantic.MODES, default="hybrid")
+    command("index", "Cache local embeddings of stored records for faster searches")
+    c = command("reflect", "Review recorded evidence and propose checks", "id")
+    c.add_argument("--correction", type=text)
+    c.add_argument("--rule", type=text)
+    command("rules", "Inspect proposed checks and review decisions").add_argument(
+        "--status", choices=reflection.STATUSES)
+    c = command("review", "Record a human decision on a proposed rule")
+    c.add_argument("rule_id", type=int)
+    c.add_argument("action", choices=("approve", "reject", "revoke"))
+    c.add_argument("--evidence", type=text, help="verification required for approval")
+    command("benchmark", "Compare retrieval on synthetic records without opening a project").add_argument(
+        "--suite", choices=("general", "coding"), default="general")
     command("stats", "Summarize missions, failures and reusable knowledge")
     return p.parse_args()
 
@@ -77,7 +92,15 @@ def execute(a, root, con):
         return journal.rows(con, "SELECT id,title,grade,status,owner,failures,updated FROM missions "
                             "WHERE (? IS NULL OR status=?) ORDER BY updated DESC", (a.status, a.status))
     if cmd == "search":
-        return journal.search(con, a.query, a.kind, history=True)
+        return journal.search(con, a.query, a.kind, history=True, mode=a.mode)
+    if cmd == "index":
+        return semantic.index(con, journal.records(con, history=True))
+    if cmd == "reflect":
+        return reflection.reflect(con, a.id, correction=a.correction, rule=a.rule)
+    if cmd == "rules":
+        return reflection.rules(con, a.status)
+    if cmd == "review":
+        return reflection.review(con, a.rule_id, a.action, a.evidence or "")
     if cmd == "remember":
         if a.mission and journal.mission(con, a.mission)["status"] == "completed":
             raise ValueError("Mission is complete. Save a project note instead.")
@@ -85,6 +108,9 @@ def execute(a, root, con):
     if cmd == "stats":
         return {
             "missions": dict(con.execute("SELECT status,count(*) FROM missions GROUP BY status")),
+            "backend": semantic.backend(),
+            "rules": dict(con.execute("SELECT status,count(*) FROM reflection_rules GROUP BY status"))
+            if journal.has_rules(con) else {},
             "by_grade": dict(con.execute("SELECT grade,count(*) FROM missions GROUP BY grade")),
             "memory": dict(con.execute("SELECT kind,count(*) FROM memories GROUP BY kind")),
             "events": dict(con.execute("SELECT kind,count(*) FROM events GROUP BY kind")),
@@ -102,10 +128,24 @@ def execute(a, root, con):
         if cmd == "resume":
             return report
         return {"path": str(journal.handoff(root, a.id, report)), "updated": item["updated"]}
-    return journal.change(con, a, item)
+    changed = journal.change(con, a, item)
+    if cmd in ("fail", "finish"):
+        report = reflection.reflect(con, a.id)
+        changed["reflection_id"] = report["id"]
+        changed["pending_rule_ids"] = [r["id"] for r in report["rules"] if r["status"] == "pending"]
+    return changed
 
 
 def run(a):
+    if a.command == "benchmark":
+        import benchmark
+        report = benchmark.run(journal.search, modes=("keyword", "concept", "semantic", "hybrid"), suite=a.suite)
+        report["backend"] = semantic.backend()
+        report["workflow"] = benchmark.workflow_checks()
+        if not a.json:
+            for metrics in report["modes"].values():
+                del metrics["predictions"], metrics["categories"]
+        return report
     if a.command in ("plan", "start"):
         a.plan = plan(a.title, a.grade)
         if a.retries:
@@ -115,7 +155,7 @@ def run(a):
     root, con = journal.open_project(a.project, a.command == "init")
     with closing(con), con:
         # Lock before reading state so two agents cannot claim the same role.
-        con.execute("BEGIN" if a.command in ("resume", "search", "list", "stats") else "BEGIN IMMEDIATE")
+        con.execute("BEGIN" if a.command in ("resume", "search", "list", "stats", "rules") else "BEGIN IMMEDIATE")
         return execute(a, root, con)
 
 

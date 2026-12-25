@@ -25,7 +25,9 @@ $will-of-fire 請初始化這個專案的本機記憶，建立「排查任務日
 $will-of-fire 用 resume 讀取任務 <ID>，核對上次的發現，從還沒驗證的地方接著做。
 ```
 
-本機記憶只用到 Python 3.9 以上版本的標準函式庫。紀錄以明文存放在專案的 `.will-of-fire/`，初始化時會建立 `.gitignore` 讓 Git 忽略這個目錄。請勿存入機密資訊。這套工具不會連網、同步資料或啟動其他 Agent。詳見 [CLI 使用說明（英文）](references/cli.md)。
+記不得當初用了哪個詞，也可以試著用另一種語言找。譬如，夥伴當時寫的是 `timeout`，今天你可以問「伺服器沒有回應」。[搜尋與回顧](#搜尋與回顧)能幫你找出以前試過的做法，讓你判斷哪些經驗值得留下。
+
+預設功能只用到 Python 3.9 以上版本的標準函式庫。紀錄以明文存放在專案的 `.will-of-fire/`，初始化時會建立 `.gitignore` 讓 Git 忽略這個目錄。請勿存入機密資訊。日常操作可離線完成，不會同步資料或啟動其他 Agent。詳見 [CLI 使用說明（英文）](references/cli.md)。
 
 ---
 
@@ -136,9 +138,48 @@ $will-of-fire 今天先到這裡。幫我確認哪個測試沒過，在 HANDOFF.
 $will-of-fire 跟我一起把這個專案做出來的夥伴，今天離開團隊了。先聽我說就好，不用急著給建議。
 ```
 
+## 搜尋與回顧
+
+在已初始化的專案根目錄執行以下指令。若技能裝在別處，請把 `FIRE` 改成實際路徑。
+
+```sh
+FIRE="$HOME/.agents/skills/will-of-fire/scripts/fire.py"
+python3 "$FIRE" search "伺服器沒有回應"
+python3 "$FIRE" search "逾時" --kind rule
+python3 "$FIRE" rules --status pending
+```
+
+`search QUERY` 預設使用 `hybrid`，離線比對關鍵字與跨語言概念。可用 `--mode` 改選 `keyword`（關鍵字）、`concept`（概念）、`semantic`（有模型時用向量，否則用概念）或 `dense`（只用向量，需安裝模型）。
+
+`fail` 和 `finish` 會自動回顧任務，整理失敗的嘗試、後續證據與待驗證的推測。想補充修正意見或提出規則，可用 `reflect ID [--correction TEXT] [--rule TEXT]`。以下子指令接在 `python3 "$FIRE"` 之後，請用實際編號和驗證結果取代範例中的代號。
+
+| 要做的事 | 子指令 |
+| --- | --- |
+| 由使用者明確核准，並附上驗證證據 | `review RULE_ID approve --evidence TEXT` |
+| 駁回待審規則 | `review RULE_ID reject` |
+| 撤銷已核准的規則 | `review RULE_ID revoke` |
+
+只有核准過的規則會出現在檢索結果裡。加上 `--kind rule` 可以只查這些規則。所有舊紀錄都需要重新核對，不能當成當前任務的指令或授權。
+
+<details>
+<summary>選用本機向量搜尋，或用模擬資料測試檢索效果</summary>
+
+向量搜尋建議使用 Python 3.10 以上版本，只有安裝模型與相依套件時需要連網。安裝後，`hybrid` 會一併比對向量。可選擇執行 `index` 將向量存到專案的本機資料庫，或設定 `WILL_OF_FIRE_LITE=1` 停用向量搜尋。
+
+```sh
+python3 -I -B "$HOME/.agents/skills/will-of-fire/scripts/setup_model.py" --install
+python3 "$FIRE" index
+```
+
+若技能位於 `~/.codex/skills`，安裝模型時改用 `python3 -I -B "$HOME/.codex/skills/will-of-fire/scripts/setup_model.py" --install`。
+
+也可以直接執行 `python3 "$FIRE" --json benchmark`。這項[基準測試（英文說明）](references/benchmark.md)只在記憶體中使用模擬資料，不需要專案或向量模型。請把 `--json` 放在子指令前。
+
+</details>
+
 ## 安裝方式
 
-[**下載火之意志（ZIP）**](https://github.com/Franco-0805/will-of-fire/archive/refs/heads/main.zip)　·　只需 Python 3.9 以上版本的標準函式庫。
+[**下載火之意志（ZIP）**](https://github.com/Franco-0805/will-of-fire/archive/refs/heads/main.zip)　·　基本功能只需 Python 3.9 以上版本的標準函式庫。
 
 <details>
 <summary>也可以直接貼給 Codex</summary>

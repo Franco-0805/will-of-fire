@@ -141,6 +141,40 @@ class FireCLI(unittest.TestCase):
         self.assertIn("木葉-decision", json.dumps(memories, ensure_ascii=False))
         self.assertEqual(self.read("search", "no-such-entry"), [])
 
+    def test_fail_and_finish_review_proposals_in_separate_processes(self):
+        mid = self.start()
+        failed = self.read("fail", mid, "--attempt", "Trust local time",
+                           "--reason", "Wrong date", "--next", "Inspect offset")
+        pending = self.read("rules", "--status", "pending")
+        self.assertEqual(failed["pending_rule_ids"], [pending[0]["id"]])
+        self.assertEqual(self.read("search", "Wrong date", "--kind", "rule"), [])
+        self.command("review", str(pending[0]["id"]), "approve", reject=True)
+        closed = self.read("finish", mid, "--result", "Fixed", "--evidence", "Passed boundary tests",
+                           "--lesson", "Set an explicit zone")
+        self.assertNotEqual(closed["reflection_id"], failed["reflection_id"])
+        self.assertEqual(closed["pending_rule_ids"], failed["pending_rule_ids"])
+        self.assertEqual(self.read("stats")["rules"], {"pending": 1})
+        suggestion = self.read("reflect", mid, "--correction", "Include daylight saving",
+                               "--rule", "Check DST transition fixtures")["rules"][0]
+        rid = str(suggestion["id"])
+        self.assertNotIn(suggestion["body"], self.command("resume", mid))
+        self.command("review", rid, "approve", "--evidence", "Spring and fall checks passed")
+        self.assertIn(suggestion["body"], self.command("resume", mid))
+        match = self.read("start", "DST transition fixtures")["suggested_memories"][0]
+        self.assertEqual(match["source"], "rule")
+        self.command("review", rid, "revoke")
+        self.command("review", str(pending[0]["id"]), "reject")
+        self.assertEqual(self.read("stats")["rules"], {"revoked": 1, "rejected": 1})
+        self.assertNotIn(suggestion["body"], self.command("resume", mid))
+
+    def test_benchmark_does_not_open_or_initialize_project(self):
+        for suite, count in (("general", 32), ("coding", 24)):
+            result = self.read("benchmark", "--suite", suite, use_cwd=True)
+            self.assertEqual(result["counts"]["cases"], count)
+            self.assertEqual(result["workflow"]["passed"], result["workflow"]["total"])
+            self.assertEqual(len(result["modes"]["hybrid"]["predictions"]), count)
+            self.assertFalse((self.cwd / ".will-of-fire").exists())
+
     def test_result_belongs_to_the_assigned_agent(self):
         mid = self.start()
         self.command("assign", mid, "reviewer", "--to", "alice", "--task", "Review dates")

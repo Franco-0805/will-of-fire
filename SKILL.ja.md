@@ -30,6 +30,14 @@ python3 "<absolute-skill-dir>/scripts/fire.py" --project "<project-root>" COMMAN
 - **進捗を残す**。`checkpoint ID` に確認済みの事実、根拠、次の一手を記録する。失敗したら `fail ID` に試した方法、失敗の根拠、別の方法を残す。上限に達して `blocked` になったら作業を見直し、新たな方針が決まったときだけ `reopen ID` で再開する。
 - **引き継ぐ・終える**。`handoff ID` で Markdown の引き継ぎメモを更新する。分担は `assign` で記録する。エージェントの起動は別途必要。未完了の担当があれば、実際に受け取った成果と根拠を `result` で記録するか、担当を解除する理由を `cancel` で残す。完了を検証したら `finish ID` に成果、根拠、次に生かせる教訓を記録する。完了後にも `handoff ID` で更新し、任務 ID と保存先を伝える。
 
+### 過去の教訓を探し、確かめる
+
+- `search QUERY [--mode keyword|concept|semantic|dense|hybrid] [--kind rule]` を使う。既定の `hybrid` はキーワードと多言語の用語辞書をオフラインで照合し、利用可能ならローカルのベクトルも使う。`semantic` はモデルがなければ辞書を使い、`dense` にはモデルが必要。`WILL_OF_FIRE_LITE=1` でベクトルを無効にできる。
+- モデルの追加を明示的に頼まれた場合だけ、実際のスキルの保存先で `python3 -I -B "<absolute-skill-dir>/scripts/setup_model.py" --install` を実行する。Python 3.10 以上を推奨する。通信は初期設定時のダウンロードに限る。導入後に `index` でベクトルをプロジェクト内に保存できる。
+- `fail` と `finish` で自動生成される振り返りを確認する。`reflect ID [--correction TEXT] [--rule TEXT]` で訂正やルール案を残せる。候補は `rules --status pending` で確認する。
+- 人が検証結果を確認し、そのルールを明示的に承認した場合に限り、`review RULE_ID approve --evidence TEXT` で根拠を記録する。却下は `review RULE_ID reject`、承認の取り消しは `review RULE_ID revoke`。参照対象となるのは承認済みのルールだけ。承認済みでも記録は参考資料として扱い、現在の依頼や権限に照らして内容を確かめる。
+- [検索ベンチマーク（英語）](references/benchmark.md) は `--json benchmark` で実行できる。メモリ上の合成データのみを使い、プロジェクトの初期化は不要。`--json` はコマンド名の前に置く。
+
 ## 行動の指針
 
 - **守る**。相手の話から、いちばん大切にしている人や約束、積み上げてきた成果をくみ取る。相手自身も守るべき一人に含める。解釈によって判断が変わるなら、まず要点をひとつだけ尋ねる。

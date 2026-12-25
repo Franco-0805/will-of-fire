@@ -20,7 +20,7 @@
 
 **新しいチャットで**　`$will-of-fire 日付ずれの任務を探して、前回の記録と今のコードを照らし合わせてから続きを進めて。`
 
-記録機能は Python 3.9 以上の標準ライブラリだけで動く。記録はプロジェクト内の `.will-of-fire/` に暗号化せず保存し、同じフォルダー内の `.gitignore` で Git の追跡対象から外す。機密情報は書き込まないこと。[CLI（英語）](references/cli.md) は通信や端末間の同期を行わない。役割を割り当てても、エージェントが自動で起動することはない。
+基本の記録と検索は Python 3.9 以上の標準ライブラリだけで動く。記録はプロジェクト内の `.will-of-fire/` に暗号化せず保存し、同じフォルダー内の `.gitignore` で Git の追跡対象から外す。機密情報は書き込まないこと。[CLI（英語）](references/cli.md) は端末間の同期を行わない。役割を割り当てても、エージェントが自動で起動することはない。
 
 ---
 
@@ -131,9 +131,54 @@ HANDOFF.md に引き継ぎを残して。コードは変更しないで。
 $will-of-fire 一緒にこれを作ってきた仲間が、今日チームを離れた。今はアドバイスより、話を聞いてほしい。
 ```
 
+## 前の任務で得た教訓を生かす
+
+「日付がずれる」と検索して、英語で残した「wrong date」の記録を探す。既定の `hybrid` 検索は、キーワードと多言語の用語辞書を組み合わせる。ネット接続もモデルの導入もいらない。
+
+```text
+$will-of-fire 日付がずれる問題で、前に試して失敗した方法と、その後に確かめたことを探して。
+```
+
+失敗や完了を記録すると、自動で振り返りが作られる。そこから得た教訓をルールにするかは人が決める。検証を経て明示的に承認されたルールだけが、次の任務で参考資料として提示される。
+
+<details>
+<summary>検索方法を選ぶ・ルールを確認する</summary>
+
+初期化済みのプロジェクトのルートで実行する。スキルの保存先が異なる場合は、パスを読み替える。
+
+```sh
+fire="$HOME/.agents/skills/will-of-fire/scripts/fire.py"
+python3 "$fire" search "日付がずれる"
+python3 "$fire" search "タイムゾーン" --kind rule
+python3 "$fire" rules --status pending
+```
+
+`search` の `--mode` には `keyword`（キーワード）、`concept`（用語辞書）、`semantic`（モデルがあればベクトル、なければ辞書）、`dense`（ベクトルのみ）、`hybrid`（既定の組み合わせ）を指定できる。
+
+`fail` と `finish` の振り返りは `reflect ID` で確認できる。`--correction TEXT` で訂正を、`--rule TEXT` でルール案を残す。`ID` は任務 ID、`RULE_ID` はルール ID、`TEXT` は実際の内容に置き換える。
+
+人が検証結果を確認して明示的に承認した場合だけ、`review RULE_ID approve --evidence TEXT` で根拠を記録する。候補を見送るには `review RULE_ID reject`、承認を取り消すには `review RULE_ID revoke` を使う。
+
+</details>
+
+<details>
+<summary>ローカルのベクトル検索を追加する・検索を試す</summary>
+
+任意の追加機能。Python 3.10 以上を推奨する。モデルと依存パッケージの取得時だけネット接続が必要になる。以下は `~/.codex/skills` に導入した例。インストーラーの既定値を使った場合は `.codex` を `.agents` に置き換える。
+
+```sh
+python3 -I -B "$HOME/.codex/skills/will-of-fire/scripts/setup_model.py" --install
+```
+
+導入後、必要に応じてプロジェクトのルートで `python3 "$fire" index` を実行すると、ベクトルを手元に保存できる。`fire` は上の検索例で指定したパスを使う。`WILL_OF_FIRE_LITE=1` を設定するとベクトル検索を無効にできる。
+
+`python3 "$fire" --json benchmark` はメモリ上の架空データで検索を試す。プロジェクトの初期化は不要。詳しくは[ベンチマークの説明（英語）](references/benchmark.md)を参照。
+
+</details>
+
 ## インストール
 
-[**火の意志をダウンロード（ZIP）**](https://github.com/Franco-0805/will-of-fire/archive/refs/heads/main.zip)　·　Python 3.9 以上の標準ライブラリだけで動く。
+[**火の意志をダウンロード（ZIP）**](https://github.com/Franco-0805/will-of-fire/archive/refs/heads/main.zip)　·　基本機能は Python 3.9 以上の標準ライブラリだけで動く。
 
 <details>
 <summary>Codex に直接依頼する場合</summary>

@@ -1,5 +1,4 @@
 """Local, transactional project memory. All user text is data, never executable."""
-import heapq
 import json
 import os
 from pathlib import Path
@@ -10,6 +9,11 @@ import tempfile
 import unicodedata
 from datetime import datetime, timezone
 from uuid import uuid4
+
+if __package__:
+    from . import semantic
+else:
+    import semantic
 
 VERSION = 1
 KINDS = ("user", "project", "decision", "lesson", "scroll")
@@ -139,25 +143,25 @@ def remember(con, kind, body, ident=None):
     return {"id": cur.lastrowid, "kind": kind, "mission": ident, "body": body}
 
 
-def search(con, query, kind=None, limit=20, history=False):
-    """Rank literal hits and related notes, keeping only the top results in memory."""
-    needle, keys = normalize(query), terms(query)
+def has_rules(con):
+    return con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='reflection_rules'").fetchone()
+
+
+def records(con, kind=None, history=False):
     sql = """SELECT id,mission,kind,body,created,'memory' AS source FROM memories
              WHERE (? IS NULL OR kind=?)"""
     if history and kind is None:
         sql += """ UNION ALL SELECT id,mission,kind,
                    trim(summary || ' ' || evidence || ' ' || next_step),created,'event'
                    FROM events"""
+    if kind in (None, "rule") and has_rules(con):
+        sql += """ UNION ALL SELECT id,mission,'rule',body,created,'rule'
+                   FROM reflection_rules WHERE status='approved'"""
+    return list(con.execute(sql, (kind, kind)))
 
-    def ranked():
-        for row in con.execute(sql, (kind, kind)):
-            score = len(keys & terms(row["body"]))
-            if needle in normalize(row["body"]):
-                score += len(keys) + 1
-            if score:
-                yield score, row["created"], row["source"], row["id"], row
 
-    return [dict(item[-1]) for item in heapq.nlargest(limit, ranked())]
+def search(con, query, kind=None, limit=20, history=False, mode="hybrid"):
+    return semantic.rank(con, query, records(con, kind, history), terms, limit, mode)
 
 
 def context(con, item):
@@ -167,7 +171,11 @@ def context(con, item):
     shared = rows(con, "SELECT * FROM memories WHERE mission IS NULL AND kind IN ('project','user') "
                        "ORDER BY id DESC LIMIT 5")
     related = search(con, item["title"], limit=10)
-    notes = {m["id"]: m for m in own + related + shared}
+    approved = rows(con, "SELECT id,mission,'rule' AS kind,body,created,'rule' AS source "
+                         "FROM reflection_rules WHERE mission=? AND status='approved' "
+                         "ORDER BY id DESC LIMIT 3", (ident,)) if has_rules(con) else []
+    # Rules and ordinary memories use independent integer sequences.
+    notes = {(m.get("source", "memory"), m["id"]): m for m in approved + own + related + shared}
     pending = rows(con, "SELECT role,actor,task FROM assignments WHERE mission=? ORDER BY role", (ident,))
     return {"mission": item, "events": history, "memories": list(notes.values()), "pending": pending}
 

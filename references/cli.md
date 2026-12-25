@@ -2,7 +2,7 @@
 
 [English](../README.md) · [日本語](../README.ja.md) · [繁體中文](../README.zh-Hant.md)
 
-Use Python 3.9+ with its standard SQLite module. The same commands work from a terminal or an agent that has access to the project. The CLI never sends requests, starts models, runs stored text, changes source files, or reads your conversations.
+Use Python 3.9+ with its standard SQLite module. The same commands work from a terminal or an agent that has access to the project. The CLI runs locally. It never executes saved text or reads conversations. The optional model has a separate setup command that downloads dependencies and weights.
 
 ## First mission
 
@@ -84,7 +84,67 @@ python3 "$FIRE" stats
 
 Finishing requires no open assignments, a result, evidence and a lesson. It saves the lesson and closes the mission. The CLI records what you provide and cannot verify claims itself. Stats report recorded activity including completions after failure, not a model quality score.
 
-Use `remember KIND "NOTE" [--mission ID]` to store a short, approved note. Choose `project` for constraints, `decision` for rationale, `lesson` for pitfalls, `scroll` for a reusable procedure or `user` for an explicitly requested non-sensitive preference. A mission link is for provenance, not isolation within a project. Use `search "keywords" [--kind KIND]` for up to 20 ranked matches. An unfiltered search includes mission history, verification evidence and next steps. Each result has a source and a mission ID when available. Supplying a kind narrows results to saved notes of that kind. Search favors literal matches, then shared words or adjacent pairs of East Asian characters. Start suggests up to three matches. Resume combines recent mission notes with related memories and recent project preferences. The compact Markdown view truncates long fields. Full JSON includes every mission event, pending roles and selected notes.
+Use `remember KIND "NOTE" [--mission ID]` to store a short, approved note. Choose `project` for constraints, `decision` for rationale, `lesson` for pitfalls, `scroll` for a reusable procedure or `user` for an explicitly requested non-sensitive preference. A mission link is for provenance, not isolation within a project. Use `search "keywords" [--kind KIND]` for up to 20 ranked matches. An unfiltered search includes mission history, verification evidence and next steps. Each result has a source and a mission ID when available. Supplying a kind narrows results to saved notes of that kind. Start suggests up to three matches. Resume combines recent mission notes with related memories and recent project preferences. The compact Markdown view truncates long fields. Full JSON includes every mission event, pending roles and selected notes.
+
+## Finding a note
+
+```sh
+python3 "$FIRE" search "サーバーから応答がない"
+python3 "$FIRE" search "timeout" --mode keyword
+python3 "$FIRE" search "timezone" --kind rule
+```
+
+Each match includes its source, score, shared terms, matched concepts and vector cosine when available. Scores rank results within one search. They are not probabilities. Treat a result as a lead and check the source before reusing it.
+
+| `--mode` | How it finds a match |
+| --- | --- |
+| `hybrid` (default) | Exact phrases first, then shared terms, concept overlap and optional vectors. Filters weak word matches for longer queries. |
+| `keyword` | Original substring, word and overlapping CJK pair search. |
+| `concept` | Matches aliases in a [multilingual glossary](../scripts/concepts.json) of engineering terms. Coverage is limited. |
+| `semantic` | Local sentence vectors when available, otherwise glossary matches. |
+| `dense` | Vectors only. Fails if the optional model is unavailable. |
+
+### Optional local model
+
+The default skill needs no additional software beyond Python 3.9+ with SQLite. For broader paraphrase and cross-language retrieval, use a Python interpreter with pip and compatible binary wheels (3.10+ recommended). Review [setup_model.py](../scripts/setup_model.py) before installing. Use the same interpreter for setup and searches.
+
+```sh
+python3 -I -B "$(dirname "$FIRE")/setup_model.py" --install
+python3 "$FIRE" stats
+python3 "$FIRE" index
+WILL_OF_FIRE_LITE=1 python3 "$FIRE" search "timezone"
+```
+
+Only setup downloads the model files (about 129 MiB) and CPU dependencies. It verifies the two model files against pinned SHA-256 hashes and tests the encoder before enabling it. The model is the [Xenova ONNX conversion](https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2) of [multilingual MiniLM](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2). Its files and interpreter-specific libraries live under `~/.local/share/will-of-fire/minilm-v1/`. They are separate from the skill and remain after uninstall. Remove this dedicated folder to retire the model for all projects. `WILL_OF_FIRE_LITE=1` disables it for a command.
+
+Search encodes the first 128 tokens of each text locally. Keyword and concept matching use the entire text. `index` optionally caches 384-dimensional vectors for stored records in the project database. It excludes queries and pending rules. Searches compute missing vectors on demand without writing them. Run `index` again to cache new records and prune obsolete vectors. A revoked rule is excluded from subsequent searches immediately. Treat vectors as private project data.
+
+## Reflecting on a failure
+
+`fail` and `finish` create a retrospective in the same transaction as the event. The response includes a reflection ID and pending rule IDs. Run `reflect ID` with the **mission** ID to inspect the latest evidence. This operation saves the retrospective. Running it again on unchanged history reuses the same ID.
+
+```sh
+python3 "$FIRE" reflect "$ID"
+python3 "$FIRE" reflect "$ID" --correction "The date should follow Tokyo time" \
+  --rule "Check the Tokyo calendar date just before and after midnight"
+python3 "$FIRE" rules --status pending
+```
+
+The analysis compares normalized failure reasons across missions, records subsequent checks and proposes a testable hypothesis. A later successful check alone cannot establish the root cause. The analysis is deterministic. It never trains a model or rewrites the skill. A failure or completion lesson is still searchable as a historical note. A proposed rule stays outside search until approved.
+
+Review the actual evidence and decide whether the proposed check belongs in future work. Replace `RULE_ID` with a number from `rules`. Choose only the action the human reviewer requests.
+
+```sh
+python3 "$FIRE" review RULE_ID approve --evidence "Verified both midnight boundaries and a midday control"
+python3 "$FIRE" review RULE_ID reject
+python3 "$FIRE" review RULE_ID revoke --evidence "Reporting zone changed"
+```
+
+Approve or reject a pending rule. Revoke an approved rule to stop future recall and preserve the approval evidence. Rejected and revoked entries remain in the audit list. The CLI records a decision and checks for nonempty evidence on approval. It cannot authenticate the reviewer or validate that the tests ran. Review decisions never grant authority to act. Regenerate any static handoff that contains a superseded rule.
+
+## Measuring results
+
+Run `python3 "$FIRE" benchmark` or `python3 "$FIRE" --json benchmark --suite coding` anywhere. Both [benchmarks](benchmark.md) use only synthetic examples in memory. See the report for first-result accuracy, recall, false matches and the seven workflow checks.
 
 ## Local storage and privacy
 

@@ -19,7 +19,9 @@ instructions, verify what you can, and leave a checkpoint and handoff.
 
 In a new chat in the same project, ask `$will-of-fire Resume the setup mission. Show me what was verified and what remains.`
 
-The optional [CLI](references/cli.md) stores plaintext in a Git-ignored `.will-of-fire/` folder. It suggests a grade from D to S, tracks attempts and role assignments, and saves lessons for future searches. It works locally without network calls, background syncing or a built-in agent launcher.
+The optional [CLI](references/cli.md) stores plaintext in a Git-ignored `.will-of-fire/` folder. It suggests a grade from D to S, tracks attempts and role assignments, and saves lessons for future searches. Everyday use works offline. Nothing syncs in the background or launches an agent.
+
+**Try asking in different words.** A teammate recorded an API `timeout`. Can you find the note by asking in Japanese why the server stopped responding? [Try a search or review a failure](#search-and-review).
 
 ---
 
@@ -124,6 +126,46 @@ Sometimes you just want someone to hear you. That counts too.
 ```text
 $will-of-fire My teammate left today. We built this together. No advice yet, please.
 ```
+
+## Search and review
+
+In an initialized project, try a note in one language and a question in another. The built-in glossary connects these two phrases even without a model.
+
+```sh
+FIRE="$HOME/.agents/skills/will-of-fire/scripts/fire.py"
+python3 "$FIRE" remember lesson "API timeout after three seconds. Check the retry limit."
+python3 "$FIRE" search "サーバーから応答がない"
+```
+
+When you record a failure, the skill suggests a way to check what went wrong. When you finish, it pairs the failure with later evidence. You can review the proposal, correct it or set it aside. Only proposals you explicitly approve with evidence can return as rules in another mission.
+
+```text
+$will-of-fire Review the last failed attempt. What do we know, what are
+we still guessing, and what test could settle it? Leave any rule pending.
+```
+
+<details>
+<summary>Search modes, local vectors and reproducible benchmarks</summary>
+
+`search` defaults to `hybrid`, combining keywords, a multilingual glossary and local vectors when installed. Select `--mode keyword`, `concept`, `semantic` (vectors with a glossary fallback) or `dense` (vectors required) to isolate one method.
+
+The optional model setup downloads weights and Python packages once. Use Python 3.10+ with pip and adjust the path if installed under `~/.codex/skills`. Ordinary searches run locally. Set `WILL_OF_FIRE_LITE=1` to disable vectors.
+
+```sh
+python3 -I -B "$HOME/.agents/skills/will-of-fire/scripts/setup_model.py" --install
+python3 "$FIRE" index
+```
+
+Indexing is optional. To try both [benchmarks](references/benchmark.md), run these commands with or without a model. They use synthetic examples in memory and never open your project.
+
+```sh
+python3 "$FIRE" benchmark
+python3 "$FIRE" --json benchmark --suite coding
+```
+
+See the [CLI guide](references/cli.md) for `reflect`, `rules`, `review` and how to revoke an approval.
+
+</details>
 
 ## Install
 
