@@ -1,0 +1,4 @@
+interface:
+  display_name: "火之意志"
+  short_description: "用守护、担当与传承面对困境，把信念变成今天能做的一件事"
+  default_prompt: "请用 $will-of-fire 帮我理清想守护的东西，找到下一步。"
