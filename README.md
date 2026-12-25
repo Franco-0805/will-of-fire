@@ -4,44 +4,95 @@
 
 ![Naruto offers Sasuke his scratched Leaf headband at sunset in the Valley of the End.](assets/valley-of-the-end.png)
 
-# Will of Fire
+# 🔥 Will of Fire
 
 **A Codex skill for the teammate who comes back tomorrow. Sometimes that’s you.**
 
 [Install](#install) · [Try it](#try-it) · [Read the skill](SKILL.md)
 
-## The headband Naruto kept
+> **[Where the leaves dance, the fire burns on.](https://naruto-official.com/en/news/01_1287)**
 
-The first time Sasuke walked away from the Valley of the End, he left his Leaf headband behind. Naruto had put a scratch across the metal.
+## What Is the Will of Fire?
 
-Years later, the two of them were back in the same valley. Neither could get up. Sasuke still had one question.
+I keep coming back to one question. Why did Naruto love the Hidden Leaf?
 
-> **Sasuke**　“You’ve never attempted to cut me off... No matter what.<br>
-> Why do you keep involving yourself with me?!”
->
-> **Naruto**　“When I see you take on stuff and get all messed up...<br>
-> ...it kinda...hurts.”
+The night the Nine-Tails attacked, his parents gave their lives to protect him and the village. Yet in the very village they died defending, Naruto grew up cold-shouldered and alone. He had every reason to hate the world. Somehow, he became the one who would give everything to protect it.
 
-*Masashi Kishimoto, NARUTO, vol. 72, ch. 698 · [Sasuke’s question](https://naruto-official.com/en/news/01_1858) · [Naruto’s answer](https://naruto-official.com/en/news/01_1611)*
+Maybe the answer lies in the moment Iruka took a shuriken meant for him.
 
-In [chapter 699](https://narutowiki.org/chapters/naruto-699), Sasuke leaves the village again. Naruto is waiting for him on the way out.
+It’s there in the way Kakashi treasured his comrades. In the dream Jiraiya held on to until his last breath. In the love Minato and Kushina left their son. And in the hope that Itachi Uchiha, after all the darkness he had lived through, still placed in the next generation.
 
-This time, he lets him go. **He hands back the headband.**
+How long can one person’s will live on?
 
-All those years, Naruto had kept something he could only give back if they met again.
+Jiraiya fell in the Hidden Rain. A blond kid inherited his ninja way and carried it all the way to Nagato.
+
+A few words from Obito changed the course of Kakashi’s life. Through Kakashi, they reached every member of Team Seven.
+
+Asuma never got to see his daughter grow up. But he left behind a student named Shikamaru who finally understood who the king on the shogi board really was.
+
+Long after the people who lit our way are gone, we can still see their fire burning in someone else.
+
+That’s what the Will of Fire means to me.
+
+**The courage to strike a flame in the dark.**
+
+**The resolve to change the world even after you’ve seen how cruel it can be.**
+
+**The determination to cut a path for those who come after you, even when you know you may never reach the end.**
+
+Sooner or later, we’ll face something beyond our strength. We’ll fail. We’ll lose our way. We’ll lose people we love. There will be days when we want to give up.
+
+But someone can still get back up, take what we learned, pick up the dreams we left unfinished, and push toward a future we were told we’d never see. What one generation couldn’t finish, the next may yet bring to life.
+
+The boy who couldn’t pull off a simple Clone Jutsu became the Seventh Hokage.
+
+So why are we in such a hurry to decide how far we can go?
+
+> **“I say what I mean, and I never go back on my word. That’s my ninja way!”**<br>
+> — [Naruto Uzumaki](https://naruto-official.com/news/01_1643), freely translated
+
+---
+
+## Why We Built This Skill
+
+We want to bring that spirit to AI.
+
+We want every agent to have the tenacity to face a hard problem, the courage to take responsibility, and the foresight to pass on what it learns.
+
+A failed attempt can be the beginning of a breakthrough.
+
+One person’s exploration can spare the next a hundred dead ends.
+
+Where one agent stops, another can begin.
+
+We want every task to leave the next person with more knowledge, a better way to work, and the chance to go further.
+
+One day the model may be replaced, the conversation cleared, the context forgotten. If we leave behind what we tried, what worked, and what we learned, the next person can build on everything it took to get here.
+
+**No effort wasted. No knowledge lost. No one left behind.**
+
+---
+
+<p align="center">
+  <strong>A session may end.<br>
+  A model may change.<br>
+  But the Will of Fire lives on.</strong><br><br>
+  🔥
+</p>
+
+---
 
 ## Try it
 
-It’s 2 a.m. You’ve spent three hours chasing a bug. You want to close the laptop, but you know how much of tonight you’ll have to repeat in the morning.
-
-Give Codex this prompt in the project you’re working on.
+Try this in a project with a failing test.
 
 ```text
 $will-of-fire I need to stop for tonight. Check the failing test and leave
 me a note in HANDOFF.md so I can pick this up tomorrow. Don't change the code.
 ```
 
-Here’s what that note might look like in a fictional Team Seven mission log app.
+<details>
+<summary>See an example handoff for a fictional Team Seven mission log</summary>
 
 > **HANDOFF.md · Mission reports dated one day early**
 >
@@ -51,7 +102,9 @@ Here’s what that note might look like in a fictional Team Seven mission log ap
 >
 > **Start here tomorrow** — In `src/mission-date.js`, check the call to `toISOString()`. It converts the time to UTC before we take the date. Confirm whether reports should use the village’s time zone or the reader’s before changing it.
 
-The next morning, you can start with a decision. You already know how to reproduce the bug.
+</details>
+
+A handoff works across sessions when the next session can read the note. Ask it to start with `HANDOFF.md`.
 
 Sometimes you just want someone to hear you. That counts too.
 
