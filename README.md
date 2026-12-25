@@ -10,6 +10,19 @@
 
 [Install](#install) · [Try it](#try-it) · [Read the skill](SKILL.md)
 
+**Pick up a mission in a fresh chat.** Once installed, try this in a project you trust.
+
+```text
+$will-of-fire Initialize local project memory. Start a mission to check the setup
+instructions, verify what you can, and leave a checkpoint and handoff.
+```
+
+In a new chat in the same project, ask `$will-of-fire Resume the setup mission. Show me what was verified and what remains.`
+
+The optional [CLI](references/cli.md) stores plaintext in a Git-ignored `.will-of-fire/` folder. It suggests a grade from D to S, tracks attempts and role assignments, and saves lessons for future searches. It works locally without network calls, background syncing or a built-in agent launcher.
+
+---
+
 > **[Where the leaves dance, the fire burns on.](https://naruto-official.com/en/news/01_1287)**
 
 ## What Is the Will of Fire?
@@ -121,7 +134,7 @@ mkdir -p "$HOME/.agents/skills"
 git clone https://github.com/Franco-0805/will-of-fire.git "$HOME/.agents/skills/will-of-fire"
 ```
 
-Open a new Codex chat and type `$will-of-fire`. If it doesn’t appear, restart Codex. The [skill](SKILL.md) follows your language. One installation covers English, Japanese, and Traditional Chinese. No scripts or dependencies come with the skill.
+Open a new Codex chat and type `$will-of-fire`. If it doesn’t appear, restart Codex. The [skill](SKILL.md) follows your language. One installation covers English, Japanese, and Traditional Chinese. The optional local memory CLI uses Python 3.9+ and SQLite from the standard library. No package installation is required.
 
 <details>
 <summary>Update the skill with Git</summary>

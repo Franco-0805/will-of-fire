@@ -10,6 +10,25 @@
 
 [安裝方式](#安裝方式) · [試試看](#試試看) · [閱讀技能指令](SKILL.zh-Hant.md)
 
+## 換個對話，接著做
+
+在專案裡開啟 Codex，第一次使用時，明確請它初始化本機記憶。
+
+```text
+$will-of-fire 請初始化這個專案的本機記憶，建立「排查任務日期」這項任務。
+執行相關測試，用 checkpoint 記下已確認的結果、證據和下一步，並告訴我任務 ID。
+```
+
+下次在同一個專案開啟新對話，把下方的 `<ID>` 換成剛才的任務編號。
+
+```text
+$will-of-fire 用 resume 讀取任務 <ID>，核對上次的發現，從還沒驗證的地方接著做。
+```
+
+本機記憶只用到 Python 3.9 以上版本的標準函式庫。紀錄以明文存放在專案的 `.will-of-fire/`，初始化時會建立 `.gitignore` 讓 Git 忽略這個目錄。請勿存入機密資訊。這套工具不會連網、同步資料或啟動其他 Agent。詳見 [CLI 使用說明（英文）](references/cli.md)。
+
+---
+
 > **[木葉飛舞之處，火亦生生不息。](https://naruto-official.com/news/01_1287)**<br>
 > **Where the leaves dance, the fire burns on.**
 
@@ -126,7 +145,7 @@ mkdir -p "$HOME/.agents/skills"
 git clone https://github.com/Franco-0805/will-of-fire.git "$HOME/.agents/skills/will-of-fire"
 ```
 
-在 Codex 開啟新對話，輸入 `$will-of-fire`。若沒有出現在清單中，請重新啟動 Codex。[這個技能](SKILL.zh-Hant.md)只需安裝一次，就能使用英文、日文和繁體中文，並依照你交談的語言回覆。無須執行安裝腳本或加裝其他套件。
+在 Codex 開啟新對話，輸入 `$will-of-fire`。若沒有出現在清單中，請重新啟動 Codex。[這個技能](SKILL.zh-Hant.md)只需安裝一次，就能使用英文、日文和繁體中文，並依照你交談的語言回覆。只有使用隨附的命令列工具時才需要 Python 3.9 以上版本，無須加裝第三方套件。
 
 <details>
 <summary>更新透過 Git 安裝的技能</summary>
