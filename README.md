@@ -127,21 +127,54 @@ $will-of-fire My teammate left today. We built this together. No advice yet, ple
 
 ## Install
 
-With Git on macOS or Linux, run this once.
-
-```sh
-mkdir -p "$HOME/.agents/skills"
-git clone https://github.com/Franco-0805/will-of-fire.git "$HOME/.agents/skills/will-of-fire"
-```
-
-Open a new Codex chat and type `$will-of-fire`. If it doesn’t appear, restart Codex. The [skill](SKILL.md) follows your language. One installation covers English, Japanese, and Traditional Chinese. The optional local memory CLI uses Python 3.9+ and SQLite from the standard library. No package installation is required.
+[**Download Will of Fire (ZIP)**](https://github.com/Franco-0805/will-of-fire/archive/refs/heads/main.zip) · Python 3.9+ with the standard library. No package downloads or admin rights required.
 
 <details>
-<summary>Update the skill with Git</summary>
+<summary>Or paste this into Codex</summary>
+
+```text
+Review the installer in https://github.com/Franco-0805/will-of-fire and install it with python3 install.py --all if safe. Preserve existing instructions and leave project memory off until I request it.
+```
+
+</details>
+
+1. Extract the ZIP from a trusted source. If you previously cloned the skill directly into a skills folder, move that copy outside the folder first. Setup refuses to overwrite a manual or locally edited install.
+2. Double-click **Install.command** on macOS or **Install.cmd** on Windows. From a terminal in the extracted folder you can also run `python3 install.py` (Windows: `py -3 install.py`).
+3. Choose **1** for manual use, **2** for all four features or **3** to pick features. Preview the destination and confirm with `y`. One installation covers English, Japanese and Traditional Chinese.
+
+Open a new Codex chat and type `$will-of-fire`. If needed, restart Codex. To enable local records, ask once in each trusted project.
+
+```text
+$will-of-fire Initialize local memory for this project.
+```
+
+Automation adds guidance for Codex to follow during work. It runs no background service and captures no chat transcripts. Records are plaintext. You can still request any [CLI operation](references/cli.md) manually.
+
+<details>
+<summary>Git install, options, updates and removal</summary>
+
+From a folder outside your skills directory, run the following to select all features without the menu.
 
 ```sh
-git -C "$HOME/.agents/skills/will-of-fire" pull --ff-only
+git clone https://github.com/Franco-0805/will-of-fire.git will-of-fire-source
+cd will-of-fire-source
+python3 install.py --all
 ```
+
+Pass the following options to `python3 install.py`. Each run replaces the previous selection. Combine the individual switches as needed.
+
+| Option | Behavior |
+| --- | --- |
+| `--basic` | Install the skill without automatic actions |
+| `--all` | Enable all four preferences |
+| `--auto-start` | Review existing mission context in new project chats |
+| `--memory` | Save verified checkpoints and completion notes |
+| `--handoff` | Refresh Markdown handoffs, includes memory |
+| `--lessons` | Save failed approaches and look up lessons before retrying, includes memory |
+| `--all --dry-run` | Preview paths and proposed guidance without writing |
+| `--uninstall` | Retire the managed skill and its guidance, preserving project memory |
+
+Rerun setup from the latest download to update. The skill lives at `~/.agents/skills/will-of-fire`. Automation uses a marked section of `$CODEX_HOME/AGENTS.md` (default `~/.codex/AGENTS.md`), or the active nonempty `AGENTS.override.md`. Changed personal instructions and replaced installations are backed up in `~/.agents/will-of-fire-backups/`. Backups may contain private instructions. Keep them local. Use menu option **4** to uninstall.
 
 </details>
 

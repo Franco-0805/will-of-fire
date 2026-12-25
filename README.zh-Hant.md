@@ -138,21 +138,56 @@ $will-of-fire 跟我一起把這個專案做出來的夥伴，今天離開團隊
 
 ## 安裝方式
 
-在已安裝 Git 的 macOS 或 Linux 終端機中執行以下指令。
-
-```sh
-mkdir -p "$HOME/.agents/skills"
-git clone https://github.com/Franco-0805/will-of-fire.git "$HOME/.agents/skills/will-of-fire"
-```
-
-在 Codex 開啟新對話，輸入 `$will-of-fire`。若沒有出現在清單中，請重新啟動 Codex。[這個技能](SKILL.zh-Hant.md)只需安裝一次，就能使用英文、日文和繁體中文，並依照你交談的語言回覆。只有使用隨附的命令列工具時才需要 Python 3.9 以上版本，無須加裝第三方套件。
+[**下載火之意志（ZIP）**](https://github.com/Franco-0805/will-of-fire/archive/refs/heads/main.zip)　·　只需 Python 3.9 以上版本的標準函式庫。
 
 <details>
-<summary>更新透過 Git 安裝的技能</summary>
+<summary>也可以直接貼給 Codex</summary>
+
+```text
+請檢查 https://github.com/Franco-0805/will-of-fire 的安裝程式，確認安全後用 python3 install.py --all 安裝。保留原本的指令，先不要初始化專案記憶。
+```
+
+</details>
+
+如果以前曾用 Git 手動安裝，請先將當時複製的整個資料夾移到技能目錄外。安裝程式會拒絕覆寫未受它管理的版本。
+
+1. 解壓縮 ZIP 檔，確認檔案來自可信任的來源。
+2. 在 Mac 上按兩下 `Install.command`，在 Windows 上按兩下 `Install.cmd`。也可以在解壓縮後的資料夾開啟終端機，執行 `python3 install.py`（Windows 請用 `py -3 install.py`）。
+3. 在英文選單中選擇想用的功能。預設安裝位置為 `~/.agents/skills/will-of-fire`。
+
+在 Codex 開啟新對話，輸入 `$will-of-fire`。若沒有出現在清單中，請重新啟動 Codex。[這個技能](SKILL.zh-Hant.md)只需安裝一次，就能使用英文、日文和繁體中文。每個想保留紀錄的專案，都需要在第一次使用時明確提出初始化要求。
+
+```text
+$will-of-fire 請初始化這個專案的工作紀錄。
+```
+
+自動化選項會指引 Codex 在工作時採取哪些步驟，不會啟動背景工作，也不會自動儲存對話全文。安裝程式會先備份現有檔案，再將指引寫入 `$CODEX_HOME/AGENTS.md` 中有專屬標記的區段。如果目前生效的是 `AGENTS.override.md`，就會改用該檔案。
+
+<details>
+<summary>透過 Git 安裝及使用命令列選項</summary>
+
+在技能目錄以外的工作資料夾執行以下指令，就能略過選單，直接啟用所有功能。
 
 ```sh
-git -C "$HOME/.agents/skills/will-of-fire" pull --ff-only
+git clone https://github.com/Franco-0805/will-of-fire.git will-of-fire-source
+cd will-of-fire-source
+python3 install.py --all
 ```
+
+在 `python3 install.py` 後面加上選項即可。個別功能可以搭配使用。
+
+| 選項 | 用途 |
+| --- | --- |
+| `--basic` | 只安裝技能 |
+| `--all` | 啟用所有自動化功能 |
+| `--auto-start` | 開始工作時查閱先前的紀錄 |
+| `--memory` | 記錄中途進度與完成時的成果 |
+| `--handoff` | 產生交接筆記，同時啟用 `--memory` |
+| `--lessons` | 留下可供日後參考的經驗，同時啟用 `--memory` |
+| `--dry-run --all` | 預覽啟用所有功能會帶來的變更，不寫入檔案 |
+| `--uninstall` | 移除安裝程式管理的技能與自動化指引 |
+
+更新或更改設定時，重新執行最新版安裝程式。選單 1 為手動使用、2 為全部啟用、3 為自訂、4 為解除安裝。輸入 `y` 確認。備份在 `~/.agents/will-of-fire-backups/`，解除安裝後仍會保留專案紀錄。
 
 </details>
 

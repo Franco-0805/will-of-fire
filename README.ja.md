@@ -133,21 +133,56 @@ $will-of-fire 一緒にこれを作ってきた仲間が、今日チームを離
 
 ## インストール
 
-Git が使える macOS または Linux のターミナルで、次のコマンドを実行する。
-
-```sh
-mkdir -p "$HOME/.agents/skills"
-git clone https://github.com/Franco-0805/will-of-fire.git "$HOME/.agents/skills/will-of-fire"
-```
-
-Codex で新しいチャットを開き、`$will-of-fire` と入力する。候補に表示されない場合は Codex を再起動する。[このスキル](SKILL.ja.md)は一度のインストールで英語・日本語・繁体字中国語に対応し、話しかけた言語で応答する。作業記録を使う場合は Python 3.9 以上が必要になる。
+[**火の意志をダウンロード（ZIP）**](https://github.com/Franco-0805/will-of-fire/archive/refs/heads/main.zip)　·　Python 3.9 以上の標準ライブラリだけで動く。
 
 <details>
-<summary>Git でインストールしたスキルを更新する</summary>
+<summary>Codex に直接依頼する場合</summary>
+
+```text
+https://github.com/Franco-0805/will-of-fire のインストーラーを確認し、安全なら python3 install.py --all で導入して。既存の指示は残し、プロジェクトの記録はまだ初期化しないで。
+```
+
+</details>
+
+以前 Git で手動インストールした場合は、先にクローンしたフォルダーごとスキルのディレクトリ外へ移しておく。インストーラーは自分が管理していないファイルを上書きしない。
+
+1. ZIP を展開し、信頼できる配布元から入手したことを確認する。
+2. Mac では `Install.command`、Windows では `Install.cmd` をダブルクリックする。ターミナルを使う場合は展開したフォルダーで `python3 install.py`（Windows は `py -3 install.py`）を実行する。
+3. 英語のメニューで使いたい機能を選ぶ。既定のインストール先は `~/.agents/skills/will-of-fire`。
+
+Codex で新しいチャットを開き、`$will-of-fire` と入力する。候補に表示されない場合は Codex を再起動する。[このスキル](SKILL.ja.md)は一度のインストールで英語・日本語・繁体字中国語に対応する。記録を残したいプロジェクトごとに、初回だけ次のように明示的に頼む。
+
+```text
+$will-of-fire このプロジェクトの作業記録を初期化して。
+```
+
+自動化の設定は、作業中の Codex に向けた指示として機能する。バックグラウンド処理は起動せず、会話の全文も自動保存しない。指示は `$CODEX_HOME/AGENTS.md`（`AGENTS.override.md` が有効ならそちら）の専用マーカーで囲んだ範囲に書き込まれる。既存ファイルは変更前にバックアップされる。
+
+<details>
+<summary>Git でのインストールとコマンドラインのオプション</summary>
+
+スキルのディレクトリ外で、次のコマンドを実行すると、メニューを開かずに全機能を有効にできる。
 
 ```sh
-git -C "$HOME/.agents/skills/will-of-fire" pull --ff-only
+git clone https://github.com/Franco-0805/will-of-fire.git will-of-fire-source
+cd will-of-fire-source
+python3 install.py --all
 ```
+
+`python3 install.py` の後に次のオプションを指定する。個別の機能は組み合わせて選べる。
+
+| オプション | 動作 |
+| --- | --- |
+| `--basic` | スキルだけをインストールする |
+| `--all` | すべての自動化機能を有効にする |
+| `--auto-start` | 作業開始時に過去の記録を参照する |
+| `--memory` | 途中経過と完了時の成果を記録する |
+| `--handoff` | 引き継ぎメモを作る。`--memory` も有効になる |
+| `--lessons` | 次に生かせる教訓を残す。`--memory` も有効になる |
+| `--dry-run --all` | 全機能を有効にした場合の変更内容だけを確認する |
+| `--uninstall` | インストーラーで導入したスキルと自動化の指示を削除する |
+
+設定を変更するときや更新するときは、最新版のインストーラーをもう一度実行する。メニューの 1 は手動、2 は全機能、3 は個別選択、4 はアンインストール。最後に `y` で確定する。バックアップは `~/.agents/will-of-fire-backups/` に保存される。アンインストール後もプロジェクトの記録は残る。
 
 </details>
 
