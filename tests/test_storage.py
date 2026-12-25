@@ -79,3 +79,13 @@ class StorageTests(unittest.TestCase):
         self.assertNotEqual(self.call("finish", self.mid, "--result", "Fixed",
                                       "--evidence", "  ", "--lesson", "Check the date").returncode, 0)
         self.assertEqual(before, self.state())
+
+    def test_search_can_find_evidence_from_an_earlier_session(self):
+        self.command("checkpoint", self.mid, "--done", "Reproduced reported issue",
+                     "--evidence", "Broken at Asia/Tokyo in calendar_test.py:27",
+                     "--next", "Review conversion")
+        hit = json.loads(self.command("search", "Tokyo").stdout)[0]
+        self.assertEqual((hit["mission"], hit["source"], hit["kind"]),
+                         (self.mid, "event", "checkpoint"))
+        self.assertIn("calendar_test.py:27", hit["body"])
+        self.assertEqual(json.loads(self.command("search", "Tokyo", "--kind", "lesson").stdout), [])

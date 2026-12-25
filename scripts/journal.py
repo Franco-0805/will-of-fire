@@ -139,20 +139,25 @@ def remember(con, kind, body, ident=None):
     return {"id": cur.lastrowid, "kind": kind, "mission": ident, "body": body}
 
 
-def search(con, query, kind=None, limit=20):
-    """Literal search plus token matches, with Unicode normalization."""
+def search(con, query, kind=None, limit=20, history=False):
+    """Rank literal hits and related notes, keeping only the top results in memory."""
     needle, keys = normalize(query), terms(query)
+    sql = """SELECT id,mission,kind,body,created,'memory' AS source FROM memories
+             WHERE (? IS NULL OR kind=?)"""
+    if history and kind is None:
+        sql += """ UNION ALL SELECT id,mission,kind,
+                   trim(summary || ' ' || evidence || ' ' || next_step),created,'event'
+                   FROM events"""
 
     def ranked():
-        for row in con.execute("SELECT * FROM memories WHERE (? IS NULL OR kind=?)",
-                               (kind, kind)):
+        for row in con.execute(sql, (kind, kind)):
             score = len(keys & terms(row["body"]))
             if needle in normalize(row["body"]):
                 score += len(keys) + 1
             if score:
-                yield score, row["id"], row
+                yield score, row["created"], row["source"], row["id"], row
 
-    return [dict(row) for _, _, row in heapq.nlargest(limit, ranked())]
+    return [dict(item[-1]) for item in heapq.nlargest(limit, ranked())]
 
 
 def context(con, item):

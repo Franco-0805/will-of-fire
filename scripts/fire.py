@@ -59,8 +59,8 @@ def options():
     c.add_argument("kind", choices=journal.KINDS)
     c.add_argument("body", type=text)
     c.add_argument("--mission", type=text, help="associate with one open mission")
-    c = command("search", "Find relevant project notes, failed approaches and lessons", "query")
-    c.add_argument("--kind", choices=journal.KINDS)
+    c = command("search", "Search notes, evidence and mission history", "query")
+    c.add_argument("--kind", choices=journal.KINDS, help="restrict results to notes of this kind")
     command("stats", "Summarize missions, failures and reusable knowledge")
     return p.parse_args()
 
@@ -77,7 +77,7 @@ def execute(a, root, con):
         return journal.rows(con, "SELECT id,title,grade,status,owner,failures,updated FROM missions "
                             "WHERE (? IS NULL OR status=?) ORDER BY updated DESC", (a.status, a.status))
     if cmd == "search":
-        return journal.search(con, a.query, a.kind)
+        return journal.search(con, a.query, a.kind, history=True)
     if cmd == "remember":
         if a.mission and journal.mission(con, a.mission)["status"] == "completed":
             raise ValueError("Mission is complete. Save a project note instead.")
