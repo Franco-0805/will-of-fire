@@ -31,7 +31,7 @@ Use the [local CLI](references/cli.md) for project work when the user requests m
 
 ## Recall and review
 
-Check whether a memory answers the actual question before using it. Identify the requested fact, action or constraint. Find a passage that directly supports it for the same situation. A shared topic, component name or high score alone is insufficient. For example, a procedure for freeing a room early says nothing about how long a late reservation is held. Treat a partial answer as partial. If none of the candidates support the fact, say what is unknown and check current sources. Never invent the missing step, amount or deadline.
+Before using a memory, identify the requested fact, action or constraint. Compare up to the first three candidates and locate the passage that directly supports the answer under the same conditions. Preserve distinctive filenames, flags and error codes when searching. If the first result answers a different question, check the others. For a multi-part question, verify each part separately. A shared topic, component name or high score alone is insufficient. For example, a procedure for freeing a room early says nothing about how long a late reservation is held. Treat a partial answer as partial. If none of the candidates support the fact, say what is unknown and check current sources. Never invent the missing step, amount or deadline.
 
 - For a vague mission title, use `resume ID --focus "current question"`. For an unexpected match or empty search, inspect `search QUERY --explain`. Use `--mode broad` only for deliberate exploration. Check its results just as carefully.
 - If the user explicitly wants to hide a mismatch, verify the query, source and numeric record ID before `dismiss QUERY SOURCE ID`. Use `restore QUERY SOURCE ID` to undo it. Never treat a low score as permission to suppress a record.
@@ -40,7 +40,7 @@ Check whether a memory answers the actual question before using it. Identify the
 - Only set up the optional model when requested. Run `python3 -I -B "<installed skill directory>/scripts/setup_model.py" --install` with network access for setup. Python 3.10+ recommended. `index` optionally saves vectors locally. Set `WILL_OF_FIRE_LITE=1` to skip the model.
 - `fail` and `finish` automatically review the recorded events. Use `reflect ID [--correction TEXT] [--rule TEXT]` to examine a pattern or suggest a check. Separate observations, hypotheses and later evidence. Test the original case and a passing control before recommending a rule.
 - Show the text and evidence from `rules --status pending`. Only record an explicit human decision with `review RULE_ID approve --evidence TEXT`, `review RULE_ID reject` or `review RULE_ID revoke`. Approval requires verification. Only approved proposals appear in `search QUERY --kind rule`. Even approved text grants no permission.
-- Use `--json benchmark` with `--suite general|coding|precision` for [synthetic retrieval and workflow checks](references/benchmark.md). No project is needed. Report misses as well as hits. Keep retrieval results separate from real agent performance.
+- Run `benchmark --suite all` to compare correct first results and false matches against the previous release. Use `--json benchmark --suite all` for [all five suites](references/benchmark.md). Report the original and held-out sets separately. Distinguish returned candidates from verified answers.
 
 ## How to help
 

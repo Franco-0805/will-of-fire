@@ -120,7 +120,12 @@ python3 "$FIRE" search "HTTP 413" --mode broad
 | `different_code` | The query specified a recognized error identifier such as HTTP 413, SQLSTATE 23503 or ERR_REQUIRE_ESM. The note lacked that code. |
 | `missing_measurement` | An explicit question about duration, price or image dimensions lacked a matching kind of measurement in the note. |
 | `topic_only` | A shared glossary topic lacked sufficient supporting evidence. |
+| `different_operation` | An operation conflicts with the one requested, for example importing instead of exporting. |
+| `missing_operation` | A question specifically requested an operation such as a password reset or bulk action that the note does not mention. |
+| `missing_detail` | A question asks for a particular detail such as a keyboard shortcut, rate or storage limit. The text lacks the corresponding evidence. |
 | `weak_signal` | The remaining textual or semantic evidence fell below the retrieval criteria. |
+
+The default search uses [multilingual actions](../scripts/actions.json), [product topics](../scripts/product_topics.json), full identifiers and a comparison with other notes. A moderately similar note can qualify when it clearly outranks a varied set of alternatives. A compound query can also qualify through agreement across multiple clauses. For these comparisons the engine uses up to four question parts and four shortlisted records. Match details expose `operations`, `identifiers`, `product_topics` and, when available, `clause_cosines`. The comparison runs locally with the existing encoder.
 
 These checks cover common expressions in English, Japanese and Chinese. They can miss unusual wording and cannot distinguish every near miss. A number with the right unit might still describe the wrong event. With vectors, up to five borderline records get a second comparison against individual passages. The score is a retrieval signal. Before relying on a result, identify the sentence that supports the requested fact and check its conditions.
 
@@ -178,7 +183,7 @@ Approve or reject a pending rule. Revoke an approved rule to stop future recall 
 
 ## Measuring results
 
-Run `python3 "$FIRE" benchmark` anywhere, optionally selecting `--suite coding` or `--suite precision`. The [benchmarks and blind review exercise](benchmark.md) use only synthetic examples in memory. See the report for first-result accuracy, recall, false matches and the seven workflow checks.
+Run `python3 "$FIRE" benchmark --suite all` to compare both versions. Choose a single suite with `--suite general|coding|precision|product|engineering` to inspect individual predictions or run a blind review. Use `--json` before `benchmark` for machine-readable output. The [benchmarks and blind review exercise](benchmark.md) use only synthetic examples in memory. See the report for first-result accuracy, recall, false matches and the seven workflow checks.
 
 ## Local storage and privacy
 

@@ -144,6 +144,8 @@ $will-of-fire Find the rule for late arrivals. Show me the passage that
 answers the question. If the notes only cover early departures, say so.
 ```
 
+A search for importing records can turn up a familiar export script. The skill checks for conflicting operations, recognizes complete identifiers such as `--dry-run`, and compares up to three notes against the actual request. For a question with several parts, it checks what each passage supports.
+
 `search QUERY --explain` shows the evidence behind matches and counts of filtered records. Use `resume ID --focus "late arrivals"` when the mission title is too broad. You can [hide one result for one query and undo it](references/cli.md#hiding-a-mismatch).
 
 When you record a failure, the skill suggests a way to check what went wrong. When you finish, it pairs the failure with later evidence. You can review the proposal, correct it or set it aside. Only proposals you explicitly approve with evidence can return as rules in another mission.
@@ -165,12 +167,11 @@ python3 -I -B "$HOME/.agents/skills/will-of-fire/scripts/setup_model.py" --insta
 python3 "$FIRE" index
 ```
 
-Indexing is optional. To try all three [benchmarks](references/benchmark.md), run these commands with or without a model. They use synthetic examples in memory and never open your project.
+Indexing is optional. Compare the current and previous search on [five benchmark suites](references/benchmark.md) with or without a model. The summary separates the original 104 questions from 72 new ones. They use synthetic examples in memory and never open your project.
 
 ```sh
-python3 "$FIRE" benchmark
-python3 "$FIRE" --json benchmark --suite coding
-python3 "$FIRE" --json benchmark --suite precision
+python3 "$FIRE" benchmark --suite all
+python3 "$FIRE" --json benchmark --suite engineering
 ```
 
 See the [CLI guide](references/cli.md) for `reflect`, `rules`, `review` and how to revoke an approval.

@@ -11,8 +11,9 @@ import sys
 import unicodedata
 
 if __package__:
-    from . import setup_model as model
+    from . import relevance, setup_model as model
 else:
+    import relevance
     import setup_model as model
 
 MODES = ("keyword", "concept", "semantic", "hybrid", "dense", "broad")
@@ -245,6 +246,31 @@ def _passages(query, records, cosines):
     return scores
 
 
+def _clause_support(query, records, cosines):
+    """Compare distinct pieces of a multipart question with a bounded shortlist."""
+    parts = list(dict.fromkeys(p.strip() for p in _SEPARATOR.split(query) if len(p.strip()) >= 6))[:4]
+    if len(parts) < 2:
+        return {}
+    top = heapq.nlargest(4, (i for i, c in enumerate(cosines) if c >= 0.27),
+                         key=cosines.__getitem__)
+    if not top:
+        return {}
+    queries = _batch(tuple(parts))
+    # Also include the whole record. A single clause may support two questions.
+    items = []
+    for i in top:
+        text = records[i]["body"]
+        pieces = [p.strip() for p in _SEPARATOR.split(text) if len(p.strip()) >= 6]
+        items.extend((i, part) for part in dict.fromkeys([text] + pieces[:5]))
+    scores = {i: [0.0] * len(parts) for i in top}
+    for batch in _chunks(items):
+        vectors = _batch(tuple(text for _, text in batch))
+        for (i, _), sims in zip(batch, vectors @ queries.T):
+            scores[i] = [max(old, min(1.0, float(new))) if math.isfinite(new) else old
+                         for old, new in zip(scores[i], sims)]
+    return scores
+
+
 def _evidence(literal, codes, query_terms, shared, common, aliases, alias_terms, cosine, passage, lead):
     """Choose a reason for surfacing this result, or abstain."""
     if literal:
@@ -281,6 +307,9 @@ def _evidence(literal, codes, query_terms, shared, common, aliases, alias_terms,
 
 def rank(con, query, records, terms, limit, mode, diagnostics=None):
     global _model_failed
+    previous = mode == "previous"
+    if previous:
+        mode = "hybrid"
     if mode not in MODES:
         raise ValueError("Unknown retrieval mode.")
     if mode == "dense" and not enabled():
@@ -303,21 +332,27 @@ def rank(con, query, records, terms, limit, mode, diagnostics=None):
             if name in query_topics:
                 for hit in pattern.finditer(needle):
                     alias_terms.update(terms(hit.group()))
-    passages = {}
+    advanced = mode == "hybrid" and not previous
+    request = relevance.Request(needle) if advanced else None
+    passages, clauses = {}, {}
     if use_model:
         try:
             cosines = similarities(con, query, records)
             if mode == "hybrid":
                 passages = _passages(query, records, cosines)
+                if advanced:
+                    clauses = _clause_support(query, records, cosines)
         except (ValueError, ImportError, RuntimeError, OSError) as error:
             if mode == "dense":
                 raise ValueError("Could not load local embeddings. Check the model setup.") from error
             _model_failed = True
             print("Local model unavailable. Falling back to offline concepts.", file=sys.stderr)
             use_model = False
+            passages, clauses = {}, {}
     if not use_model:
         cosines = [0.0] * len(records)
     runner_up = heapq.nlargest(2, cosines)[-1]
+    outlier = relevance.outlier(cosines) if advanced and use_model else None
     matches = []
     rejected = {}
 
@@ -334,6 +369,7 @@ def rank(con, query, records, terms, limit, mode, diagnostics=None):
         sparse = len(common) / math.sqrt(len(query_topics) * len(topics)) if common else 0.0
         dense = cosine if cosine >= MIN_SIMILARITY else 0.0
         reason = mode
+        operations, symbols, product = [], [], []
         if mode == "keyword":
             score = len(shared) + (len(query_terms) + 1 if literal else 0)
         elif mode == "dense":
@@ -361,16 +397,36 @@ def rank(con, query, records, terms, limit, mode, diagnostics=None):
                                cosine, passages.get(i, 0), cosine - runner_up)
             if use_model and reason == "multiple_terms" and cosine < 0.35 and len(shared) * 4 < len(query_terms):
                 reason = None
+            coverage = len(shared) / max(len(query_terms), 1)
+            if advanced and not literal:
+                conflict, operations, symbols = request.check(norm)
+                if conflict:
+                    reject(conflict)
+                    continue
+                if request.topics:
+                    product = sorted(request.topics & relevance.topics(norm))
+                    if product and not reason and (not use_model or cosine >= 0.35):
+                        reason = "product_topic"
+                if (use_model and reason == "multiple_terms" and cosine < 0.40
+                        and not symbols and coverage < 0.50):
+                    reason = None
+                if not reason:
+                    reason = relevance.recover(
+                        operations, symbols, request.question, cosine, cosine - runner_up,
+                        i == outlier, clauses.get(i, []), shared, coverage)
             if not reason:
                 reject("topic_only" if common else "weak_signal")
                 continue
             # Keep secondary signals small. A shared word must not outweigh a
             # substantially closer semantic result from another language.
-            coverage = len(shared) / max(len(query_terms), 1)
             if len(shared) == 1 and len(query_terms) > 2:
                 coverage = 0.0
             score = 4.0 if literal else (cosine + 0.25 * coverage + 0.18 * sparse
                                          + 0.25 * passages.get(i, 0) + 0.50 * bool(codes))
+            if advanced and not literal:
+                score += 0.30 * min(3, len(symbols)) + 0.08 * min(2, len(operations)) + 0.15 * bool(product)
+                if i in clauses:
+                    score += 0.10 * (min(clauses[i]) + sum(clauses[i]) / len(clauses[i]))
         if score <= 0:
             reject("weak_signal")
             continue
@@ -379,6 +435,10 @@ def rank(con, query, records, terms, limit, mode, diagnostics=None):
         result["match"] = {"literal": literal, "shared_terms": sorted(shared)[:8],
                            "concepts": sorted(common), "cosine": round(cosine, 4) if use_model else None,
                            "basis": reason}
+        if advanced:
+            result["match"].update(operations=operations, identifiers=symbols, product_topics=product)
+            if i in clauses:
+                result["match"]["clause_cosines"] = [round(v, 4) for v in clauses[i]]
         if i in passages:
             result["match"]["passage_cosine"] = round(passages[i], 4)
         matches.append((score, row["created"], row["source"], row["id"], result))

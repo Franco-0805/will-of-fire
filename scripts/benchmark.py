@@ -5,11 +5,15 @@ query, label or ranking cutoff requires a new fixture version.
 """
 
 from contextlib import closing
+import importlib
 import sqlite3
 
 
 FIXTURE = "mission-notes-v1"
 LIMIT = 20
+ORIGINAL = ("general", "coding", "precision")
+HOLDOUT = ("product", "engineering")
+SUITES = ORIGINAL + HOLDOUT
 
 # Identities stay fixed even if the insertion order changes. Distractors include
 # incidents with the same symptom but a different cause, or the same subsystem.
@@ -112,36 +116,64 @@ def _metrics(rows):
     n = len(ranks)
     returned = sum(bool(r["predicted_ids"]) for r in rows)
     correct = sum(rank == 1 for rank in ranks)
+    false = sum(bool(r["predicted_ids"]) for r in negatives)
     return {
         "cases": len(rows), "positives": n, "negatives": len(negatives),
+        "correct_first": correct, "false_matches": false,
         "top1": correct / n if n else None,
         "first_result_precision": correct / returned if returned else None,
         "unanswered_positives": sum(not r["predicted_ids"] for r in rows if r["expected_id"] is not None),
         "recall_at_3": sum(rank <= 3 for rank in ranks if rank) / n if n else None,
         "mrr": sum(1 / rank for rank in ranks if rank) / n if n else None,
-        "false_match_rate": (sum(bool(r["predicted_ids"]) for r in negatives) / len(negatives)
-                             if negatives else None),
+        "false_match_rate": false / len(negatives) if negatives else None,
     }
 
 
 def fixture(suite):
-    if suite == "coding":
-        if __package__:
-            from . import coding_cases
-        else:
-            import coding_cases
-        fixture, notes, cases = "coding-notes-v1", coding_cases.NOTES, coding_cases.CASES
-    elif suite == "precision":
-        if __package__:
-            from . import precision_cases
-        else:
-            import precision_cases
-        fixture, notes, cases = "precision-notes-v1", precision_cases.NOTES, precision_cases.CASES
-    elif suite == "general":
-        fixture, notes, cases = FIXTURE, NOTES, CASES
-    else:
+    if suite == "general":
+        return FIXTURE, NOTES, CASES
+    if suite not in SUITES:
         raise ValueError("Unknown benchmark suite.")
-    return fixture, notes, cases
+    module = importlib.import_module(("." if __package__ else "") + suite + "_cases", __package__)
+    return suite + "-notes-v1", module.NOTES, module.CASES
+
+
+def compare(search):
+    """Micro-average individual cases without mixing the suites' note pools."""
+    modes = ("previous", "hybrid")
+    reports = {key: run(search, modes, key) for key in SUITES}
+
+    def aggregate(suites):
+        return {mode: _metrics([row for key in suites
+                                for row in reports[key]["modes"][mode]["predictions"]])
+                for mode in modes}
+
+    return {
+        "reference": "f38c7ed",
+        "original": aggregate(ORIGINAL), "holdout": aggregate(HOLDOUT),
+        "all": aggregate(SUITES),
+        "suites": {key: aggregate((key,)) for key in SUITES},
+        "caveats": reports["general"]["caveats"],
+    }
+
+
+def format_comparison(report):
+    """Print both denominators so stricter filtering cannot hide lost answers."""
+    lines = [f"Will of Fire · {report['backend']} · baseline {report['reference']}",
+             "                     First correct ↑     False matches ↓",
+             "                     Before   After      Before   After"]
+
+    def ratio(data, numerator, denominator):
+        return f"{data[numerator]}/{data[denominator]}"
+
+    for label in ("original", "holdout", "all"):
+        group = report[label]
+        fields = [ratio(group[m], key, denom) for key, denom in
+                  (("correct_first", "positives"), ("false_matches", "negatives"))
+                  for m in ("previous", "hybrid")]
+        lines.append(f"{label.title():<21}{fields[0]:<9}{fields[1]:<11}{fields[2]:<9}{fields[3]}")
+    lines.append("Synthetic retrieval only. Use --json before benchmark for per-suite metrics.")
+    return "\n".join(lines) + "\n"
 
 
 def run(search, modes=("keyword", "hybrid", "semantic"), suite="general"):

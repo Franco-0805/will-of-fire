@@ -82,8 +82,9 @@ def options():
     c.add_argument("rule_id", type=int)
     c.add_argument("action", choices=("approve", "reject", "revoke"))
     c.add_argument("--evidence", type=text, help="verification required for approval")
+    import benchmark
     c = command("benchmark", "Compare retrieval on synthetic records without opening a project")
-    c.add_argument("--suite", choices=("general", "coding", "precision"), default="general")
+    c.add_argument("--suite", choices=benchmark.SUITES + ("all",), default="general")
     review = c.add_mutually_exclusive_group()
     review.add_argument("--review-pack", action="store_true", help="export unlabeled synthetic candidates")
     review.add_argument("--score-review", action="store_true", help="score a review JSON object from stdin")
@@ -152,13 +153,22 @@ def execute(a, root, con):
 def run(a):
     if a.command == "benchmark":
         import benchmark
+        if a.suite == "all":
+            if a.review_pack or a.score_review:
+                raise ValueError("Select one benchmark suite for blind review.")
+            backend = semantic.backend()
+            report = benchmark.compare(journal.search)
+            if backend != semantic.backend():
+                raise ValueError("Model changed during comparison. Rerun with a working model or WILL_OF_FIRE_LITE=1.")
+            report["backend"] = backend
+            return report if a.json else benchmark.format_comparison(report)
         if a.review_pack or a.score_review:
             import review_eval
             pack, targets = review_eval.build(a.suite)
             if a.review_pack:
                 return pack
             return review_eval.score(pack, targets, sys.stdin.read(1_000_000))
-        report = benchmark.run(journal.search, modes=("keyword", "concept", "semantic", "broad", "hybrid"), suite=a.suite)
+        report = benchmark.run(journal.search, modes=("keyword", "concept", "semantic", "broad", "previous", "hybrid"), suite=a.suite)
         report["backend"] = semantic.backend()
         report["workflow"] = benchmark.workflow_checks()
         if not a.json:

@@ -32,7 +32,7 @@ python3 "<absolute-skill-dir>/scripts/fire.py" --project "<project-root>" COMMAN
 
 ### 查找經驗與審核規則
 
-引用前，先釐清使用者要問的事實、做法或限制，再從原文找出能在相同條件下支持答案的段落。即使主題相同、分數很高，也得核對。例如，知道如何提前釋出會議室，還是無法推斷遲到幾分鐘會被取消預約。只能回答一部分時，說明哪些細節仍待查證，再核對目前的資料。
+引用前，先釐清使用者要問的事實、做法或限制，再比對最多前三筆結果，從原文找出能在相同條件下支持答案的段落。搜尋時保留完整檔名、參數及錯誤碼。第一筆只回答了別的問題，就接著看其他候選紀錄。遇到多個子問題，要逐一查證。即使主題相同、分數很高，也得核對。例如，知道如何提前釋出會議室，還是無法推斷遲到幾分鐘會被取消預約。只能回答一部分時，說明哪些細節仍待查證，再核對目前的資料。
 
 - 任務名稱太籠統時，用 `resume ID --focus "目前的問題"`。用 `search QUERY --explain` 查看比對與排除原因。需要擴大搜尋範圍時才用 `--mode broad`，一樣要查核原文。
 - 只有使用者明確要求時，才核對查詢文字、來源及編號，用 `dismiss QUERY SOURCE ID` 隱藏這一次查詢的特定結果。用 `restore QUERY SOURCE ID` 即可復原。不能只因分數低就擅自隱藏。
@@ -43,7 +43,7 @@ python3 "<absolute-skill-dir>/scripts/fire.py" --project "<project-root>" COMMAN
 
 使用者要求啟用本機向量搜尋時，才執行 `python3 -I -B "<absolute-skill-dir>/scripts/setup_model.py" --install`（建議 Python 3.10 以上）。只有安裝模型與相依套件時需要連網。可用 `index` 在本機儲存向量，設 `WILL_OF_FIRE_LITE=1` 停用向量搜尋。
 
-檢查檢索效果時，`--json benchmark` 會在記憶體中使用模擬資料，無須初始化專案。可加上 `--suite precision` 測試主題相近卻無法回答問題的案例。`--json` 須放在子指令前。詳見[基準測試說明（英文）](references/benchmark.md)。
+檢查檢索效果時，`--json benchmark` 會在記憶體中使用模擬資料，無須初始化專案。可加上 `--suite precision` 測試主題相近卻無法回答問題的案例。用 `benchmark --suite all` 比較前後兩版的首筆命中與誤配次數。分開呈現開發用題目與未參與調整的新題結果，並區分檢索候選和查證後的答案。`--json` 須放在子指令前。詳見[基準測試說明（英文）](references/benchmark.md)。
 
 ## 如何行動
 

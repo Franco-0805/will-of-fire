@@ -80,6 +80,9 @@ class InstallTests(unittest.TestCase):
         self.assertIn("mission-notes-v1", self.invoke("benchmark", installed=True))
         self.assertIn("precision-notes-v1", self.invoke("benchmark", "--suite", "precision",
                                                       "--review-pack", installed=True))
+        summary = self.invoke("benchmark", "--suite", "all", installed=True)
+        self.assertIn("False matches", summary)
+        self.assertIn("Holdout", summary)
         self.assertFalse((self.project / ".will-of-fire").exists())
         self.invoke("init", installed=True)
         self.invoke("remember", "lesson", "API timeout", installed=True)

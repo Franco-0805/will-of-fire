@@ -18,6 +18,8 @@ FILES = (
     "README.md", "README.ja.md", "README.zh-Hant.md", "agents/openai.yaml",
     "assets/headband.png", "assets/valley-of-the-end.png", "references/cli.md",
     "references/benchmark.md", "scripts/feedback.py", "scripts/semantic.py", "scripts/setup_model.py",
+    "scripts/relevance.py", "scripts/actions.json", "scripts/product_topics.json",
+    "scripts/product_cases.py", "scripts/engineering_cases.py",
     "scripts/concepts.json", "scripts/coding_cases.py", "scripts/precision_cases.py",
     "scripts/benchmark.py", "scripts/reflection.py", "scripts/review_eval.py",
     "scripts/fire.py", "scripts/journal.py", "scripts/report.py", "scripts/strategy.py",
