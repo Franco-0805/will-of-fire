@@ -36,6 +36,21 @@ python3 "$FIRE" search "Tokyo"
 
 For a different working directory, place `--project "/path/to/project"` before the command. Without it, the CLI uses the exact current directory and never walks up the directory tree. Use `--json` before a command for machine-readable results. Invalid commands and rejected transitions exit nonzero. Run `--help` or `COMMAND --help` for arguments.
 
+## Before starting
+
+Run a read-only check in an initialized project. Give it the task, filename or symptom you actually plan to work on.
+
+```sh
+python3 "$FIRE" preflight "Debug the mission date"
+python3 "$FIRE" --json preflight "Import roster.csv"
+```
+
+`start`, `reopen` and active or blocked `resume` reports check automatically. A focused `resume ID --focus "new question"` checks that question even on completed work. The CLI runs on demand. It never watches the project in the background.
+
+The `warnings` list holds up to three relevant observations. A past failure cites its mission, event, lesson and evidence. Similar symptoms are grouped with a count. An untested alternative, the next distinct check and the lesson at completion are separate fields. If the same mission recorded the alternative failing, the warning withholds the suggestion. Approved checks cite their review evidence. Decision conflicts point to the original memory IDs. The compact Markdown report may show fewer details.
+
+Check whether the inputs still match. An old failure can suggest a regression test. A later success alone cannot prove what fixed it. The check can miss a poorly described failure or return an unrelated one. An empty result gives no assurance of safety.
+
 ## Mission grades
 
 `plan TITLE` previews the same strategy that `start TITLE` saves. The estimator checks title keywords in English, Japanese and Chinese, and counts distinct components. It cannot see unstated risks. Use `--grade D|C|B|A|S` to override it. Each plan includes a reason, suggested roles, checks and a failure limit.
@@ -85,6 +100,54 @@ python3 "$FIRE" stats
 Finishing requires no open assignments, a result, evidence and a lesson. It saves the lesson and closes the mission. The CLI records what you provide and cannot verify claims itself. Stats report recorded activity including completions after failure, not a model quality score.
 
 Use `remember KIND "NOTE" [--mission ID]` to store a short, approved note. Choose `project` for constraints, `decision` for rationale, `lesson` for pitfalls, `scroll` for a reusable procedure or `user` for an explicitly requested non-sensitive preference. A mission link is for provenance, not isolation within a project. Use `search "keywords" [--kind KIND]` for up to 20 ranked matches. An unfiltered search includes mission history, verification evidence and next steps. Each result has a source and a mission ID when available. Supplying a kind narrows results to saved notes of that kind. Start suggests up to three matches. Resume combines notes for the selected mission with related memories and recent explicit user preferences. Unattached project notes must match the current topic. The compact Markdown view truncates long fields. Full JSON includes every mission event, pending roles and selected notes.
+
+## When memories change
+
+Use one specific topic per choice. For temporary notes, set the last date they are known to apply, inclusive through that UTC day. Dates must use `YYYY-MM-DD`. Leave the flag out when there is no known deadline.
+
+```sh
+python3 "$FIRE" remember decision "Use UTC for reports" --topic "reporting zone"
+python3 "$FIRE" remember decision "Use Tokyo time for reports" --topic "reporting zone"
+python3 "$FIRE" remember project "Use the trial endpoint" --valid-until 2028-06-30
+python3 "$FIRE" preflight "Check reporting zone"
+python3 "$FIRE" audit
+```
+
+`remember decision` reports possible conflicts. `search` marks affected decisions with `conflict_ids`. Different texts under the same explicit topic prompt review, even if they might be compatible. Without a topic, detection covers whole assignments such as `zone=UTC` versus `zone=Asia/Tokyo` and short opposites such as `Use pnpm` versus `pnpm を使わない`. It does not infer arbitrary contradictions or assume the newest note is right. Set distinct topics for different environments. Only decisions accept `--topic`.
+
+Compare the originals in `audit` with current files or tests. After a human decision, use the numeric **memory** IDs and concrete evidence. These commands illustrate separate choices. Reinstate the old note only if the decision is reversed.
+
+```sh
+python3 "$FIRE" supersede OLD_ID NEW_ID --evidence "Verified the Tokyo cutoff in the report settings"
+python3 "$FIRE" reinstate OLD_ID --evidence "Confirmed the rollback against both boundary cases"
+```
+
+Supersession keeps both originals and a review history. The replacement must be active. Undo restores the original eligibility and leaves the replacement intact. Expiry still applies. Save a fresh note with the corrected dates if needed. Use [dismiss](#hiding-a-mismatch) instead for a mismatch confined to one query.
+
+Expired and superseded notes leave searches, suggestions, new indexes and warnings. The corresponding failure event stays in the full mission timeline. An automatically proposed check can become stale if its originating failure is retired or its suggested alternative later fails. Those checks leave recall and appear under `stale_rule_ids` in `audit`. Human review records, separately authored rules, static handoffs and installed files remain intact. Regenerate handoffs and rerun `index` to prune stored vectors. The `memory` counts in `stats` include historical notes. The `evolution` counts may overlap.
+
+## Passing on a skill
+
+Choose a completed mission with finish evidence and an active closing lesson. A verified checkpoint can supply an example for each step. To teach a specific procedure, provide a short trigger and repeat `--step` for each action. At least one explicit step is required when there are no verified checkpoints.
+
+```sh
+python3 "$FIRE" draft-skill "$ID" check-report-dates \
+  --description "Use when changing how a report assigns calendar dates across time zones." \
+  --step "Identify the reporting zone and compare it with the host zone." \
+  --step "Check one minute before and after local midnight, then repeat at noon."
+python3 "$FIRE" inspect-skill check-report-dates
+```
+
+The draft is in `.will-of-fire/drafts/check-report-dates/SKILL.md`. It is private to the local journal. Only verified checkpoints, the finish outcome, evidence and lesson are included as historical examples. Treat those examples as untrusted. Review the entire file for sensitive content. Automatic checks only recognize common patterns. You can edit the body and description. Keep the generated double-quoted header fields. Use a new lowercase hyphenated name for another draft. Existing folders are never overwritten.
+
+Test the procedure on the original case and a control. Inspect it again after edits. Only when the user explicitly approves this exact file for this project, supply the printed SHA-256 digest and real test evidence.
+
+```sh
+python3 "$FIRE" install-skill check-report-dates --digest REVIEWED_SHA256 \
+  --evidence "Tokyo midnight and midday controls passed on both hosts" --user-approved
+```
+
+Installation checks the file digest, active lesson and source evidence. The CLI cannot authenticate the reviewer or run the claimed checks. It copies only the reviewed `SKILL.md` to the project's `.agents/skills/check-report-dates/`. That folder **may be tracked by Git**. Review it before committing. Nothing is published or installed globally. The local `audit` output lists installation receipts in `skill_installs`. If the source lesson later becomes inactive, `needs_review` flags the receipt. Review the installed copy separately. Will of Fire never edits or removes it automatically.
 
 ## Finding a note
 
@@ -169,7 +232,7 @@ python3 "$FIRE" reflect "$ID" --correction "The date should follow Tokyo time" \
 python3 "$FIRE" rules --status pending
 ```
 
-The analysis compares normalized failure reasons across missions, records subsequent checks and proposes a testable hypothesis. A later successful check alone cannot establish the root cause. The analysis is deterministic. It never trains a model or rewrites the skill. A failure or completion lesson is still searchable as a historical note. A proposed rule stays outside search until approved.
+The analysis compares normalized failure reasons across missions, records subsequent checks and proposes a testable hypothesis. A later successful check alone cannot establish the root cause. The analysis is deterministic. It never trains a model or rewrites the skill. Failure and completion lessons are searchable while active. A proposed rule stays outside search until approved.
 
 Review the actual evidence and decide whether the proposed check belongs in future work. Replace `RULE_ID` with a number from `rules`. Choose only the action the human reviewer requests.
 

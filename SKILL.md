@@ -1,6 +1,6 @@
 ---
 name: will-of-fire
-description: Use when someone asks for the Will of Fire (火の意志 · 火之意志) to help them feel heard, make a decision, carry a project forward, recover Will of Fire checkpoints, search lessons, review failures, evaluate recall, or hand work to another agent. Ordinary anime questions, debugging, or venting alone do not trigger this skill.
+description: Use when someone asks for the Will of Fire (火の意志 · 火之意志) to help them feel heard, make a decision, recover a mission, check past failures before work, review conflicting memories, evaluate recall, hand off a project or turn verified work into a reusable skill. Ordinary anime questions, debugging, or venting alone do not trigger this skill.
 ---
 
 <p align="center">
@@ -28,6 +28,12 @@ Use the [local CLI](references/cli.md) for project work when the user requests m
 3. For independent tasks, use authorized host workers when available. Log real responsibilities with `assign` and verified observations with `result`. Check pending roles. The CLI records assignments but cannot launch workers.
 4. Capture material progress with `checkpoint` including evidence and the next step. Record failed approaches with `fail`. Respect the retry ceiling. A blocked mission needs review and a genuinely new path before `reopen`.
 5. Complete the actual work and verify it before `finish`. Record the lesson, or leave a precise unresolved question if blocked. Run `handoff` at a pause or after finishing and tell the user the ID and path. The snapshot is local and static. Never promise background memory or share it without permission.
+
+## What to carry forward
+
+- Before acting, read the warnings from `start` or `resume`. If the task changed, use `preflight "specific task"` without opening a mission. Mention only risks that still apply. Give the observation and one check to run. A proposed next step or a later success cannot establish a fix.
+- Give related decisions the same `--topic`. Only set `--valid-until` for a known deadline. When decisions conflict, compare both originals in `audit` with current evidence. Keep the question open until resolved. Use `supersede` or `reinstate` only on an explicit human decision with evidence. Never infer permission from recency.
+- When asked to pass on a successful procedure, derive concise, general steps from verified checkpoints. Use [`draft-skill`](references/cli.md#passing-on-a-skill) with a precise trigger and one `--step` per action. Remove private details and present the full `inspect-skill` draft. Test the original case and a control. Only run `install-skill` after the user approves that exact revision for this project. An edit requires fresh review. Never install or publish a skill merely because a mission finished.
 
 ## Recall and review
 

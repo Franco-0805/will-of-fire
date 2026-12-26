@@ -9,11 +9,14 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
+import alerts
+import evolution
 import feedback
+import inheritance
 import journal
 import reflection
 import semantic
-from report import render
+from report import render, render_warnings
 from strategy import plan
 
 
@@ -39,6 +42,7 @@ def options():
         return c
 
     command("init", "Create private local memory in .will-of-fire/")
+    command("preflight", "Check prior failures, approved rules and conflicting decisions without writing", "query")
     for name in ("plan", "start"):
         c = command(name, "Preview strategy without writing" if name == "plan" else "Create a mission", "title")
         c.add_argument("--grade", default="auto", help="auto (default), D, C, B, A or S")
@@ -63,6 +67,22 @@ def options():
     c.add_argument("kind", choices=journal.KINDS)
     c.add_argument("body", type=text)
     c.add_argument("--mission", type=text, help="associate with one open mission")
+    c.add_argument("--topic", type=text, help="shared name for decisions about the same choice")
+    c.add_argument("--valid-until", type=text, help="last valid UTC date, YYYY-MM-DD")
+    command("audit", "Review conflicting decisions, expired notes and the replacement history")
+    c = command("supersede", "Replace an old memory after human review", required=("evidence",))
+    c.add_argument("old_id", type=int)
+    c.add_argument("new_id", type=int)
+    c = command("reinstate", "Undo a memory replacement after human review", required=("evidence",))
+    c.add_argument("old_id", type=int)
+    c = command("draft-skill", "Draft a private skill from a verified completed mission", "id", "name")
+    c.add_argument("--description", type=text, help="describe when this skill applies")
+    c.add_argument("--step", type=text, action="append", help="repeat for each reusable step")
+    command("inspect-skill", "Read the complete draft and its SHA-256 digest", "name")
+    c = command("install-skill", "Install an explicitly approved draft for this project only", "name",
+                required=("digest", "evidence"))
+    c.add_argument("--user-approved", required=True, action="store_true",
+                   help="confirm the user explicitly approved this exact version")
     c = command("search", "Search notes, evidence and mission history", "query")
     c.add_argument("--kind", choices=journal.KINDS + ("rule",), help="filter notes or approved rules")
     c.add_argument("--mode", choices=semantic.MODES, default="hybrid")
@@ -92,23 +112,43 @@ def options():
     return p.parse_args()
 
 
+def preflight(con, query, notes):
+    conflicts = journal.decision_conflicts(con, query, notes)
+    cautions = alerts.preview(con, query)
+    # Keep room for both an unresolved decision and an observed failure.
+    return (conflicts[:1] + cautions + conflicts[1:])[:3]
+
+
 def execute(a, root, con):
     cmd = a.command
     if cmd == "init":
         return {"project_memory": str(root), "schema": journal.VERSION}
-    if cmd == "start":
+    if cmd in ("start", "preflight"):
+        query = a.title if cmd == "start" else a.query
+        notes = journal.search(con, query, limit=10)
+        cautions = preflight(con, query, notes)
+        if cmd == "preflight":
+            return {"warnings": cautions} if a.json else render_warnings(cautions)
         item = journal.start(con, a.title, a.owner, a.plan)
-        item["suggested_memories"] = journal.search(con, a.title, limit=3)
+        item["warnings"] = cautions
+        item["suggested_memories"] = notes[:3]
         return item
     if cmd == "list":
         return journal.rows(con, "SELECT id,title,grade,status,owner,failures,updated FROM missions "
                             "WHERE (? IS NULL OR status=?) ORDER BY updated DESC", (a.status, a.status))
     if cmd == "search":
-        return journal.search(con, a.query, a.kind, history=True, mode=a.mode, explain=a.explain)
+        result = journal.search(con, a.query, a.kind, history=True, mode=a.mode, explain=a.explain)
+        hits = result["results"] if a.explain else result
+        if any(hit["kind"] == "decision" for hit in hits):
+            for group in journal.decision_conflicts(con, a.query, hits):
+                for hit in hits:
+                    if hit["kind"] == "decision" and hit["id"] in group["ids"]:
+                        hit["conflict_ids"] = group["ids"]
+        return result
     if cmd in ("dismiss", "restore"):
         return feedback.set_dismissed(con, a.query, a.source, a.record_id, cmd == "dismiss")
     if cmd == "index":
-        return semantic.index(con, journal.records(con, history=True))
+        return semantic.index(con, journal.records(con, history=True) + alerts.index_records(con))
     if cmd == "reflect":
         return reflection.reflect(con, a.id, correction=a.correction, rule=a.rule)
     if cmd == "rules":
@@ -118,9 +158,35 @@ def execute(a, root, con):
     if cmd == "remember":
         if a.mission and journal.mission(con, a.mission)["status"] == "completed":
             raise ValueError("Mission is complete. Save a project note instead.")
-        return journal.remember(con, a.kind, a.body, a.mission)
+        note = journal.remember(con, a.kind, a.body, a.mission)
+        if a.topic or a.valid_until:
+            note.update(evolution.annotate(con, note["id"], a.topic, a.valid_until))
+        if a.kind == "decision":
+            note["conflicts"] = [g for g in evolution.conflicts(con) if note["id"] in g["ids"]]
+        return note
+    if cmd == "audit":
+        result = evolution.audit(con)
+        inactive = evolution.inactive_ids(con)
+        result["stale_rule_ids"] = sorted(journal.stale_sources(con, inactive)[1])
+        result["skill_installs"] = inheritance.receipts(con, inactive)
+        return result
+    if cmd == "supersede":
+        return evolution.supersede(con, a.old_id, a.new_id, a.evidence)
+    if cmd == "reinstate":
+        return evolution.reinstate(con, a.old_id, a.evidence)
+    if cmd == "draft-skill":
+        return inheritance.draft(con, root.parent, a.id, a.name, a.description, a.step)
+    if cmd == "inspect-skill":
+        draft = inheritance.inspect(root.parent, a.name)
+        if a.json:
+            return draft
+        return f"{draft['content'].rstrip()}\n\nDraft SHA-256  {draft['digest']}\n"
+    if cmd == "install-skill":
+        return inheritance.approve(root.parent, a.name, a.digest, a.evidence, con=con)
     if cmd == "stats":
+        audit = evolution.audit(con)
         return {
+            "evolution": {k: len(audit[k]) for k in ("conflicts", "expired", "superseded")},
             "missions": dict(con.execute("SELECT status,count(*) FROM missions GROUP BY status")),
             "backend": semantic.backend(),
             "rules": dict(con.execute("SELECT status,count(*) FROM reflection_rules GROUP BY status"))
@@ -135,7 +201,14 @@ def execute(a, root, con):
         }
     item = journal.mission(con, a.id)
     if cmd in {"resume", "handoff"}:
-        data = journal.context(con, item, a.focus if cmd == "resume" else None)
+        focus = a.focus if cmd == "resume" else None
+        query = focus or item["title"]
+        related = journal.search(con, query, limit=10)
+        data = journal.context(con, item, focus, related=related)
+        if item["status"] != "completed" or focus:
+            data["warnings"] = preflight(con, query, related)
+        else:
+            data["warnings"] = []
         if cmd == "resume" and a.json:
             return data
         report = render(**data)
@@ -143,6 +216,8 @@ def execute(a, root, con):
             return report
         return {"path": str(journal.handoff(root, a.id, report)), "updated": item["updated"]}
     changed = journal.change(con, a, item)
+    if cmd == "reopen":
+        changed["warnings"] = preflight(con, item["title"], journal.search(con, item["title"], limit=10))
     if cmd in ("fail", "finish"):
         report = reflection.reflect(con, a.id)
         changed["reflection_id"] = report["id"]
@@ -184,7 +259,8 @@ def run(a):
     root, con = journal.open_project(a.project, a.command == "init")
     with closing(con), con:
         # Lock before reading state so two agents cannot claim the same role.
-        con.execute("BEGIN" if a.command in ("resume", "search", "list", "stats", "rules") else "BEGIN IMMEDIATE")
+        reads = ("resume", "search", "list", "stats", "rules", "preflight", "audit", "inspect-skill")
+        con.execute("BEGIN" if a.command in reads else "BEGIN IMMEDIATE")
         return execute(a, root, con)
 
 

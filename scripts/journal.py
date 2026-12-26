@@ -8,11 +8,13 @@ import stat
 import tempfile
 import unicodedata
 from datetime import datetime, timezone
+from itertools import islice
 from uuid import uuid4
 
 if __package__:
-    from . import feedback, semantic
+    from . import evolution, feedback, semantic
 else:
+    import evolution
     import feedback
     import semantic
 
@@ -148,6 +150,56 @@ def has_rules(con):
     return con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='reflection_rules'").fetchone()
 
 
+def failure_body(title, attempt, reason):
+    return f"{title} | Failed: {attempt} | Evidence: {reason}"
+
+
+def failure_events(con):
+    """Correlate each v1 failure with its first exact lesson, even if retired."""
+    events = rows(con, """SELECT e.id,e.mission,t.title,e.summary,e.evidence,e.next_step,e.created
+                       FROM events e JOIN missions t ON t.id=e.mission WHERE e.kind='fail' ORDER BY e.id""")
+    if events:
+        by_body = {}
+        for event in events:
+            event["lesson_id"] = None
+            body = failure_body(event["title"], event["summary"], event["evidence"])
+            by_body[event["mission"], body] = event
+        # Multiple events may have identical timestamps on coarse system clocks.
+        originals = con.execute("""SELECT id,mission,body,created FROM memories
+                                   WHERE kind='lesson' AND mission IS NOT NULL ORDER BY id""")
+        for ident, mission_id, body, created in originals:
+            event = by_body.get((mission_id, body))
+            if event and created >= event["created"]:
+                event["lesson_id"] = ident
+                del by_body[mission_id, body]
+    return events
+
+
+def stale_sources(con, inactive):
+    """Hide stale advice without altering history or human review decisions."""
+    rules = list(con.execute("SELECT id,provenance FROM reflection_rules WHERE status='approved'")) \
+        if has_rules(con) else []
+    if not inactive and not rules:
+        return set(), set()
+    failures = {e["id"]: e for e in failure_events(con)}
+    retired = {i for i, e in failures.items() if e["lesson_id"] in inactive}
+    attempts = {(e["mission"], normalize(e["summary"])): i for i, e in failures.items()}
+    outdated = set()
+    for rule, raw in rules:
+        source = json.loads(raw)
+        if source.get("source") not in ("failure", "repeated_pattern"):
+            continue
+        ids = source["events"]
+        related = (e["id"] for e in source.get("related_events", []))
+        last = failures.get(ids[-1])
+        if not last or retired.intersection(ids) or retired.intersection(related):
+            outdated.add(rule)
+        elif attempts.get((last["mission"], normalize(last["next_step"])), 0) > source["through_event"]:
+            # A reviewed proposal may predate evidence against its alternative.
+            outdated.add(rule)
+    return retired, outdated
+
+
 def records(con, kind=None, history=False):
     sql = """SELECT id,mission,kind,body,created,'memory' AS source FROM memories
              WHERE (? IS NULL OR kind=?)"""
@@ -158,7 +210,28 @@ def records(con, kind=None, history=False):
     if kind in (None, "rule") and has_rules(con):
         sql += """ UNION ALL SELECT id,mission,'rule',body,created,'rule'
                    FROM reflection_rules WHERE status='approved'"""
-    return list(con.execute(sql, (kind, kind)))
+    inactive = evolution.inactive_ids(con)
+    hidden = {("memory", ident) for ident in inactive}
+    if kind in (None, "rule"):
+        retired, outdated = stale_sources(con, inactive)
+        hidden.update(("event", i) for i in retired)
+        hidden.update(("rule", i) for i in outdated)
+    return [r for r in con.execute(sql, (kind, kind)) if (r["source"], r["id"]) not in hidden]
+
+
+def decision_conflicts(con, query, notes):
+    """Flag uncertain decisions without choosing one or exposing hidden text."""
+    matched = {n["id"] for n in notes if n["kind"] == "decision"}
+    excluded = {i for source, i in feedback.excluded(con, query) if source == "memory"}
+    conflicts = []
+    for group in evolution.conflicts(con, exclude=excluded):
+        topic = group["topic"]
+        ids = group["ids"]
+        if not matched.intersection(ids) and not re.search(
+                r"(?<![a-z0-9_])" + re.escape(topic) + r"(?![a-z0-9_])", normalize(query)):
+            continue
+        conflicts.append(dict(kind="conflict", topic=topic, ids=ids, reason=group["reason"]))
+    return conflicts
 
 
 def search(con, query, kind=None, limit=20, history=False, mode="hybrid", *, explain=False):
@@ -179,19 +252,25 @@ def search(con, query, kind=None, limit=20, history=False, mode="hybrid", *, exp
     return details
 
 
-def context(con, item, focus=None):
+def context(con, item, focus=None, *, related=None):
     ident = item["id"]
     history = rows(con, "SELECT * FROM events WHERE mission=? ORDER BY id", (ident,))
-    own = rows(con, "SELECT * FROM memories WHERE mission=? ORDER BY id DESC LIMIT 12", (ident,))
-    approved = rows(con, "SELECT id,mission,'rule' AS kind,body,created,'rule' AS source "
-                         "FROM reflection_rules WHERE mission=? AND status='approved' "
-                         "ORDER BY id DESC LIMIT 3", (ident,)) if has_rules(con) else []
+    inactive = evolution.inactive_ids(con)
+
+    def recent(sql, params, count):
+        available = (dict(r) for r in con.execute(sql, params) if r["id"] not in inactive)
+        return list(islice(available, count))
+
+    own = recent("SELECT * FROM memories WHERE mission=? ORDER BY id DESC", (ident,), 12)
+    approved = sorted((dict(row) for row in records(con, "rule") if row["mission"] == ident),
+                      key=lambda r: r["id"], reverse=True)[:3] if has_rules(con) else []
     query = focus or item["title"]
-    related = search(con, query, limit=10)
+    if related is None:
+        related = search(con, query, limit=10)
     # Project notes must match the task. Retain explicit user preferences, but
     # do not let the fallback bypass a dismissal for this task.
-    shared = rows(con, "SELECT * FROM memories WHERE mission IS NULL AND kind='user' "
-                       "ORDER BY id DESC LIMIT 5")
+    shared = recent("SELECT * FROM memories WHERE mission IS NULL AND kind='user' "
+                    "ORDER BY id DESC", (), 5)
     excluded = feedback.excluded(con, query)
     notes = {}
     ordered = related + approved + own if focus else approved + own + related
@@ -232,7 +311,7 @@ def change(con, a, item):
         if item["failures"] >= item["plan"]["retry_limit"]:
             item["status"] = "blocked"
         log(con, item, cmd, a.attempt, a.reason, a.next)
-        remember(con, "lesson", f'{item["title"]} | Failed: {a.attempt} | Evidence: {a.reason}', ident)
+        remember(con, "lesson", failure_body(item["title"], a.attempt, a.reason), ident)
     elif cmd == "assign":
         if con.execute("SELECT 1 FROM assignments WHERE mission=? AND role=?", (ident, a.role)).fetchone():
             raise ValueError("Role already assigned. Collect its result first.")

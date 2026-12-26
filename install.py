@@ -22,6 +22,7 @@ FILES = (
     "scripts/product_cases.py", "scripts/engineering_cases.py",
     "scripts/concepts.json", "scripts/coding_cases.py", "scripts/precision_cases.py",
     "scripts/benchmark.py", "scripts/reflection.py", "scripts/review_eval.py",
+    "scripts/alerts.py", "scripts/evolution.py", "scripts/inheritance.py",
     "scripts/fire.py", "scripts/journal.py", "scripts/report.py", "scripts/strategy.py",
 )
 OPTIONS = {
@@ -96,13 +97,16 @@ def guidance(features):
                      "otherwise the latest completed one. Search related notes as needed. Use resume ID --focus with "
                      "the current topic if the title is vague. Only use a note when its text supports the "
                      "requested fact or action in this situation. Verify facts "
-                     "against current files. Do not restart work without a relevant request.")
+                     "against current files. Do not restart work without a relevant request. "
+                     "Before a new task, check preflight with a short non-sensitive task description "
+                     "if start or resume did not already check it. Mention only relevant warnings.")
     if "memory" in features:
         lines.append("During authorized substantive project work, consult references/cli.md in that skill. "
                      "Use list to avoid duplicate missions. Start a mission if needed, checkpoint verified "
                      "progress with evidence and the next step, and finish with a lesson after verification. "
                      "Skip read-only requests. The following preferences govern automatic actions. "
-                     "Manual skill features remain available on request.")
+                     "Manual skill features remain available on request. Review possible conflicts "
+                     "with audit. Only replace notes or install a derived skill with explicit human approval.")
     if "handoff" in features:
         lines.append("At a pause or after finishing, run handoff ID. Report the ID and local snapshot path.")
     if "lessons" in features:

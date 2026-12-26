@@ -127,6 +127,23 @@ Sometimes you just want someone to hear you. That counts too.
 $will-of-fire My teammate left today. We built this together. No advice yet, please.
 ```
 
+## The next midnight
+
+Imagine Team Seven fixes that date bug. Three months later, someone adds a monthly report. Their first test passes. It’s two in the afternoon.
+
+**What would have helped them at that moment?** A note from the last person who stayed up tracing a missing day.
+
+> At 00:05 in Tokyo, the old report still showed yesterday. Try a case on each side of midnight. Check which time zone this report uses.
+
+In a project with recorded missions, `start` and `resume` surface relevant past failures and what was checked afterward. [Check first](references/cli.md#before-starting) without creating a mission.
+
+```text
+$will-of-fire Before I change the monthly report, check past date failures.
+What did we observe, and what should we test first?
+```
+
+Suppose two decisions now specify different reporting zones. [Review both](references/cli.md#when-memories-change) before replacing either. The original stays available. If the midnight test belongs in every future review, [draft a reusable skill](references/cli.md#passing-on-a-skill) from the completed mission. Test it and approve the exact draft before installing it in this project.
+
 ## Search and review
 
 In an initialized project, try a note in one language and a question in another. The built-in glossary connects these two phrases even without a model.

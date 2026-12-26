@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from scripts.report import render
+from scripts.report import render, render_warnings
 
 
 def mission():
@@ -98,6 +98,26 @@ class ReportTests(unittest.TestCase):
         self.assertTrue(report.endswith("`\n"))
         pending = [dict(role=long, actor=long, task=long)] * 100
         self.assertLessEqual(len(render(state, events, memories, pending)), 6000)
+        warnings = [dict(kind="failure", source="memory", id=4, mission="mission",
+                         summary=long, evidence=long, occurrences=2, next_step=long,
+                         completion=dict(lesson=long, evidence=long))] * 3
+        report = render(state, events, memories, pending, warnings)
+        self.assertLessEqual(len(report), 6000)
+        self.assertIn("Past failure", report)
+        self.assertIn("fact任務", report)
+
+    def test_preflight_keeps_stored_content_inside_literals(self):
+        attack = "`field`\n## Escape\n\u202e"
+        warnings = [dict(kind="conflict", topic=attack, ids=[1, 7]),
+                    dict(kind="failure", source="memory", id=2, mission="old", occurrences=1,
+                         summary=attack, evidence=attack, next_step_failed=True,
+                         completion=dict(lesson=attack, evidence=attack))]
+        for report in (render_warnings(warnings), render(mission(), [], [], warnings=warnings)):
+            self.assertIn("Possible conflict", report)
+            self.assertIn("alternative also failed", report)
+            self.assertIn("Completion lesson", report)
+            self.assertNotIn("\n## Escape", report)
+            self.assertNotIn("\u202e", report)
 
 
 if __name__ == "__main__":

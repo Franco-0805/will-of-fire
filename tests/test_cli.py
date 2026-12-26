@@ -209,6 +209,101 @@ class FireCLI(unittest.TestCase):
         self.command("result", mid, "reviewer", "--by", "alice", *result, reject=True)
         self.assertIn("dates.test.js passed", json.dumps(self.read("resume", mid)))
 
+    def test_decision_conflict_review_and_expiry_across_sessions(self):
+        mid = self.start()
+        query = "reporting_zone"
+        old = self.read("remember", "decision", "reporting_zone=UTC", "--mission", mid)
+        new = self.read("remember", "decision", "reporting_zone=Asia/Tokyo")
+        ids = [old["id"], new["id"]]
+        self.assertEqual(new["conflicts"][0]["ids"], ids)
+        self.assertEqual(self.read("search", query)[0]["conflict_ids"], ids)
+        self.assertEqual(self.read("preflight", query)["warnings"][0]["ids"], ids)
+        self.assertIn("Possible conflict", self.command("resume", mid, "--focus", query))
+        self.assertFalse(self.read("resume", mid, "--focus", "Move database replica")["warnings"])
+        self.command("dismiss", query, "memory", str(old["id"]))
+        self.assertFalse(self.read("preflight", query)["warnings"])
+        self.command("restore", query, "memory", str(old["id"]))
+        self.command("supersede", *map(str, ids), "--evidence", "Report settings and boundary tests")
+        self.assertFalse(self.read("preflight", query)["warnings"])
+        for mode in ("keyword", "hybrid", "broad"):
+            hits = self.read("search", query, "--kind", "decision", "--mode", mode)
+            self.assertEqual([hit["id"] for hit in hits], [new["id"]])
+        self.command("remember", "user", "old preference", "--valid-until", "2000-01-01")
+        self.command("remember", "decision", "orphan", "--valid-until", "2025-02-29", reject=True)
+        self.assertFalse(self.read("search", "orphan", "--mode", "keyword"))
+        snapshot = Path(self.read("handoff", mid)["path"]).read_text(encoding="utf-8")
+        self.assertNotIn("old preference", snapshot)
+        self.assertNotIn(old["body"], snapshot)
+        audit = self.read("audit")
+        self.assertEqual(audit["superseded"][0]["body"], old["body"])
+        self.assertEqual(audit["expired"][0]["body"], "old preference")
+        self.assertEqual(self.read("stats")["evolution"], dict(expired=1, superseded=1, conflicts=0))
+        self.command("reinstate", str(old["id"]), "--evidence", "The migration was rolled back")
+        audit = self.read("audit")
+        self.assertEqual(audit["conflicts"][0]["ids"], ids)
+        self.assertEqual([h["action"] for h in audit["history"]], ["supersede", "reinstate"])
+
+    def test_preflight_matches_start_and_resume_without_creating_a_mission(self):
+        query = "Import roster.csv"
+        mid = self.read("start", query)["id"]
+        self.command("fail", mid, "--attempt", "Upload one file", "--reason", "HTTP 413",
+                     "--next", "Try small batches")
+        self.command("finish", mid, "--result", "Completed", "--evidence", "Checked two sizes",
+                     "--lesson", "Check file sizes")
+        db = self.store / "memory.sqlite3"
+        before = db.read_bytes()
+        warnings = self.read("preflight", query)["warnings"]
+        self.assertEqual(db.read_bytes(), before)
+        self.assertEqual(warnings[0]["evidence"], "HTTP 413")
+        self.assertEqual(len(self.read("list")), 1)
+        second = self.read("start", query)
+        self.assertEqual(second["warnings"], warnings)
+        self.assertEqual(self.read("resume", second["id"])["warnings"], warnings)
+        snapshot = Path(self.read("handoff", second["id"])["path"]).read_text(encoding="utf-8")
+        self.assertIn("Past failure", snapshot)
+        self.assertIn("HTTP 413", snapshot)
+        self.assertFalse(self.read("preflight", "Export roster.csv HTTP 403")["warnings"])
+        update = self.read("remember", "lesson", "New upload service")
+        self.command("supersede", str(warnings[0]["id"]), str(update["id"]), "--evidence", "Service replaced")
+        self.assertFalse(self.read("preflight", query)["warnings"])
+        self.assertFalse(self.read("search", "HTTP 413", "--mode", "keyword"))
+        self.assertIn("HTTP 413", json.dumps(self.read("resume", mid)["events"]))
+
+    def test_transfer_requires_review_of_exact_skill_and_keeps_the_receipt_private(self):
+        mid = self.start()
+        name = "check-report-dates"
+        self.command("checkpoint", mid, "--done", "Isolate the date conversion",
+                     "--evidence", "Reproduced at midnight", "--next", "Test midday")
+        self.command("finish", mid, "--result", "Date fixed", "--evidence", "Date suite passed",
+                     "--lesson", "Check the reporting zone")
+        drafted = self.read("draft-skill", mid, name, "--description", "Verify report dates",
+                            "--step", "Check the calendar date before and after midnight")
+        path = Path(drafted["path"])
+        self.assertEqual(path.resolve(), (self.store / "drafts" / name / "SKILL.md").resolve())
+        reviewed = self.read("inspect-skill", name)
+        self.assertIn("Check the reporting zone", reviewed["content"])
+        self.assertIn(reviewed["digest"], self.command("inspect-skill", name))
+        approval = ("install-skill", name, "--digest", reviewed["digest"], "--evidence", "Reviewed fixture 27")
+        self.command(*approval, reject=True)
+        path.write_bytes(path.read_bytes() + b"\nCheck daylight saving as well.\n")
+        self.command(*approval, "--user-approved", reject=True)
+        target = self.project / ".agents" / "skills" / name / "SKILL.md"
+        self.assertFalse(target.exists())
+        self.assertFalse(self.read("audit")["skill_installs"])
+        current = self.read("inspect-skill", name)
+        self.command("install-skill", name, "--digest", current["digest"],
+                     "--evidence", "Reviewed fixture 28", "--user-approved")
+        self.assertEqual(target.read_bytes(), path.read_bytes())
+        self.assertNotIn("Reviewed fixture", target.read_text(encoding="utf-8"))
+        receipt = self.read("audit")["skill_installs"][0]
+        self.assertEqual(receipt["evidence"], "Reviewed fixture 28")
+        self.assertFalse(receipt["needs_review"])
+        replacement = self.read("remember", "lesson", "Updated time zone policy")
+        self.command("supersede", str(receipt["lesson_id"]), str(replacement["id"]),
+                     "--evidence", "New reporting policy")
+        self.assertTrue(self.read("audit")["skill_installs"][0]["needs_review"])
+        self.assertEqual(target.read_bytes(), path.read_bytes())
+
     def test_cancel_releases_role_without_accepting_a_stale_result(self):
         mid = self.start()
         self.command("assign", mid, "editor", "--to", "alice", "--task", "Review docs")
